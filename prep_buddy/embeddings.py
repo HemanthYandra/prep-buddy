@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import time
 from pathlib import Path
 
 import numpy as np
@@ -12,7 +13,19 @@ import numpy as np
 from prep_buddy.config import Settings
 
 _FAKE_DIM = 256
+_BATCH_SIZE = 50
+_INTER_BATCH_SLEEP_SECONDS = 2.0
+_MAX_RETRIES = 3
+_RETRY_BACKOFF_SECONDS = 60
 _TOKEN_RE = re.compile(r"[a-z0-9_]+")
+
+
+def _is_rate_limit_error(exc: Exception) -> bool:
+    """Return True if exception represents a 429 / RESOURCE_EXHAUSTED rate-limit error."""
+    if getattr(exc, "code", None) == 429:
+        return True
+    msg = str(exc).upper()
+    return "429" in msg or "RESOURCE_EXHAUSTED" in msg
 
 
 def _fake_embed(text: str) -> list[float]:
@@ -53,6 +66,20 @@ class Embedder:
             self._client = genai.Client(api_key=self.settings.gemini_api_key)
         return self._client
 
+    def _embed_batch_with_retry(self, client, batch: list[str]):
+        """Call embed_content on a batch with retry-with-backoff on 429 RESOURCE_EXHAUSTED."""
+        for attempt in range(_MAX_RETRIES + 1):
+            try:
+                return client.models.embed_content(
+                    model=self.settings.embed_model,
+                    contents=batch,
+                )
+            except Exception as exc:
+                if _is_rate_limit_error(exc) and attempt < _MAX_RETRIES:
+                    time.sleep(_RETRY_BACKOFF_SECONDS)
+                    continue
+                raise
+
     def embed_texts(self, texts: list[str]) -> list[list[float]]:
         """Embed a list of texts into L2-normalized float vectors."""
         if not texts:
@@ -62,15 +89,13 @@ class Embedder:
 
         client = self._get_client()
         vectors: list[list[float]] = []
-        # Batch in chunks of 50 to respect API batch limits
-        for start in range(0, len(texts), 50):
-            batch = texts[start : start + 50]
-            resp = client.models.embed_content(
-                model=self.settings.embed_model,
-                contents=batch,
-            )
-            for emb in resp.embeddings:
-                arr = np.asarray(emb.values, dtype=np.float32)
+        for start in range(0, len(texts), _BATCH_SIZE):
+            if start > 0:
+                time.sleep(_INTER_BATCH_SLEEP_SECONDS)
+            batch = texts[start : start + _BATCH_SIZE]
+            resp = self._embed_batch_with_retry(client, batch)
+            for i in range(len(batch)):
+                arr = np.asarray(resp.embeddings[i].values, dtype=np.float32)
                 norm = float(np.linalg.norm(arr))
                 if norm > 0:
                     arr = arr / norm

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
@@ -66,3 +68,95 @@ def test_live_mode_requires_api_key(tmp_path: Path) -> None:
     embedder = Embedder(settings)
     with pytest.raises(RuntimeError, match="GEMINI_API_KEY"):
         embedder.embed_texts(["hello"])
+
+
+def test_live_batching_up_to_50_strings_with_inter_batch_sleep(monkeypatch, tmp_path: Path) -> None:
+    embedder = Embedder(_make_settings(tmp_path, fake=False))
+    mock_client = MagicMock()
+    sleeps: list[float] = []
+    monkeypatch.setattr("prep_buddy.embeddings.time.sleep", lambda s: sleeps.append(s))
+
+    def fake_embed_content(model: str, contents: list[str]):
+        embs = [SimpleNamespace(values=[float(i + 1), 0.0]) for i, _ in enumerate(contents)]
+        return SimpleNamespace(embeddings=embs)
+
+    mock_client.models.embed_content.side_effect = fake_embed_content
+    embedder._client = mock_client
+
+    texts = [f"chunk {i}" for i in range(105)]
+    vecs = embedder.embed_texts(texts)
+
+    assert len(vecs) == 105
+    assert mock_client.models.embed_content.call_count == 3
+    batch_sizes = [
+        len(call.kwargs["contents"]) for call in mock_client.models.embed_content.call_args_list
+    ]
+    assert batch_sizes == [50, 50, 5]
+    # Sleep 2.0s between consecutive batches (2 gaps for 3 batches)
+    assert sleeps == [2.0, 2.0]
+
+
+def test_fake_mode_skips_inter_batch_sleep(monkeypatch, tmp_path: Path) -> None:
+    embedder = Embedder(_make_settings(tmp_path, fake=True))
+    sleeps: list[float] = []
+    monkeypatch.setattr("prep_buddy.embeddings.time.sleep", lambda s: sleeps.append(s))
+
+    texts = [f"chunk {i}" for i in range(105)]
+    vecs = embedder.embed_texts(texts)
+
+    assert len(vecs) == 105
+    assert sleeps == []
+
+
+def test_live_retries_on_429_resource_exhausted(monkeypatch, tmp_path: Path) -> None:
+    embedder = Embedder(_make_settings(tmp_path, fake=False))
+    mock_client = MagicMock()
+    sleeps: list[float] = []
+    monkeypatch.setattr("prep_buddy.embeddings.time.sleep", lambda s: sleeps.append(s))
+
+    ok_resp = SimpleNamespace(embeddings=[SimpleNamespace(values=[1.0, 0.0])])
+    mock_client.models.embed_content.side_effect = [
+        RuntimeError("429 RESOURCE_EXHAUSTED: rate limit"),
+        RuntimeError("429 RESOURCE_EXHAUSTED: rate limit"),
+        ok_resp,
+    ]
+    embedder._client = mock_client
+
+    vecs = embedder.embed_texts(["hello"])
+
+    assert len(vecs) == 1
+    assert mock_client.models.embed_content.call_count == 3
+    assert sleeps == [60, 60]
+
+
+def test_live_raises_after_max_retries_on_429(monkeypatch, tmp_path: Path) -> None:
+    embedder = Embedder(_make_settings(tmp_path, fake=False))
+    mock_client = MagicMock()
+    sleeps: list[float] = []
+    monkeypatch.setattr("prep_buddy.embeddings.time.sleep", lambda s: sleeps.append(s))
+
+    mock_client.models.embed_content.side_effect = RuntimeError("429 RESOURCE_EXHAUSTED")
+    embedder._client = mock_client
+
+    with pytest.raises(RuntimeError, match="429 RESOURCE_EXHAUSTED"):
+        embedder.embed_texts(["hello"])
+
+    assert mock_client.models.embed_content.call_count == 4
+    assert sleeps == [60, 60, 60]
+
+
+def test_live_does_not_retry_non_rate_limit_error(monkeypatch, tmp_path: Path) -> None:
+    embedder = Embedder(_make_settings(tmp_path, fake=False))
+    mock_client = MagicMock()
+    sleeps: list[float] = []
+    monkeypatch.setattr("prep_buddy.embeddings.time.sleep", lambda s: sleeps.append(s))
+
+    mock_client.models.embed_content.side_effect = ValueError("Invalid request")
+    embedder._client = mock_client
+
+    with pytest.raises(ValueError, match="Invalid request"):
+        embedder.embed_texts(["hello"])
+
+    assert mock_client.models.embed_content.call_count == 1
+    assert sleeps == []
+
