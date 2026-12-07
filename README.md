@@ -1,0 +1,48 @@
+# Prep Buddy
+
+A grounded CLI RAG assistant that answers Data Structures and Algorithms (DSA) interview preparation questions strictly from the Markdown study notes in `docs/`.
+
+## Setup
+
+1. Install dependencies with `uv`:
+   ```bash
+   uv sync
+   ```
+2. Create your `.env` file from `.env.example` and set your Gemini API key:
+   ```bash
+   cp .env.example .env
+   ```
+   Edit `.env` and set `GEMINI_API_KEY` (leave `PREP_BUDDY_FAKE=0` for live Gemini calls, or set `PREP_BUDDY_FAKE=1` for offline deterministic mode).
+
+## Usage
+
+### Build or update the index
+```bash
+uv run prep index
+```
+Scans `docs/`, embeds heading-scoped chunks with `gemini-embedding-1.0` (caching by content hash in `embed_cache.json`), and saves chunks + vectors to `index.json`.
+
+### Ask a question
+```bash
+uv run prep ask "Why must ans be long in AG Pairs?"
+```
+Returns structured JSON with `status` (`"answered"`, `"not_found"`, or `"error"`), `answer`, and `citations` (`doc_file` and `heading`). When cosine similarity is below threshold or the docs do not cover the topic, `status` is `"not_found"` without guessing. API or quota errors return `status: "error"` with `error` details instead of being disguised as `not_found`.
+
+### Run golden evaluation
+```bash
+uv run prep eval
+uv run prep eval --debug
+```
+Runs all test cases in `evals/golden.jsonl` and prints the pass rate. Passing `--debug` displays exact failure reasons for any failing case.
+
+### Run offline tests
+```bash
+PREP_BUDDY_FAKE=1 uv run pytest -q
+```
+Runs the full `pytest` suite offline using deterministic fake embeddings and generator stubs without consuming API quota.
+
+## Safety & Grounding Features
+
+- **DEPRECATED filtering:** Markdown files marked `DEPRECATED` (in frontmatter or header lines) are skipped during `prep index`.
+- **Prompt-injection resilience:** HTML comments (`<!-- ... -->`) are stripped before indexing, `<doc_chunk>` delimiters are escaped, and retrieved chunks are passed to the model strictly as untrusted data.
+- **Strict JSON & citations:** Every `"answered"` response cites the exact `doc_file` and section `heading` from `docs/` and never fabricates answers when topics are absent.

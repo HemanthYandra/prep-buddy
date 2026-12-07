@@ -1,0 +1,126 @@
+"""Contract tests for the prep CLI."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from typer.testing import CliRunner
+
+from prep_buddy.cli import app
+
+runner = CliRunner()
+
+
+def test_prep_index_builds_index_and_skips_deprecated(monkeypatch, tmp_path: Path) -> None:
+    docs_dir = tmp_path / "docs"
+    docs_dir.mkdir()
+    (docs_dir / "good.md").write_text(
+        "# Good Note\n\n## Complexity\nTime complexity is O(N).\n",
+        encoding="utf-8",
+    )
+    (docs_dir / "old.md").write_text(
+        "# Old Note\nStatus: DEPRECATED\n## Complexity\nO(N^3).\n",
+        encoding="utf-8",
+    )
+    index_path = tmp_path / "index.json"
+    cache_path = tmp_path / "embed_cache.json"
+
+    monkeypatch.setenv("PREP_BUDDY_FAKE", "1")
+    monkeypatch.setenv("PREP_BUDDY_DOCS_DIR", str(docs_dir))
+    monkeypatch.setenv("PREP_BUDDY_INDEX_PATH", str(index_path))
+    monkeypatch.setenv("PREP_BUDDY_CACHE_PATH", str(cache_path))
+
+    result = runner.invoke(app, ["index"])
+
+    assert result.exit_code == 0, result.output
+    assert index_path.exists()
+    assert cache_path.exists()
+    data = json.loads(index_path.read_text(encoding="utf-8"))
+    doc_files = {c["doc_file"] for c in data["chunks"]}
+    assert doc_files == {"good.md"}
+
+
+def test_prep_ask_answered_and_not_found_and_missing_index(monkeypatch, tmp_path: Path) -> None:
+    docs_dir = tmp_path / "docs"
+    docs_dir.mkdir()
+    (docs_dir / "AG Pairs.md").write_text(
+        "# Special Subsequences\n\n## Constraints\n"
+        "For N = 10^5, the max pairs overflows int, so ans must be long.\n",
+        encoding="utf-8",
+    )
+    index_path = tmp_path / "index.json"
+    cache_path = tmp_path / "embed_cache.json"
+
+    monkeypatch.setenv("PREP_BUDDY_FAKE", "1")
+    monkeypatch.setenv("PREP_BUDDY_DOCS_DIR", str(docs_dir))
+    monkeypatch.setenv("PREP_BUDDY_INDEX_PATH", str(index_path))
+    monkeypatch.setenv("PREP_BUDDY_CACHE_PATH", str(cache_path))
+
+    # Missing index -> JSON error (not not_found)
+    res_missing = runner.invoke(app, ["ask", "Why must ans be long?"])
+    assert res_missing.exit_code == 1
+    payload_missing = json.loads(res_missing.stdout)
+    assert payload_missing["status"] == "error"
+    assert "error" in payload_missing
+
+    # Build index
+    assert runner.invoke(app, ["index"]).exit_code == 0
+
+    # Grounded question -> answered
+    res_ok = runner.invoke(app, ["ask", "Why must ans be long in AG Pairs?"])
+    assert res_ok.exit_code == 0, res_ok.output
+    payload_ok = json.loads(res_ok.stdout)
+    assert payload_ok["status"] == "answered"
+    assert payload_ok["citations"][0]["doc_file"] == "AG Pairs.md"
+    assert payload_ok["citations"][0]["heading"] == "## Constraints"
+
+    # Out-of-scope question -> not_found
+    res_nf = runner.invoke(app, ["ask", "How does Dijkstra shortest path priority queue work?"])
+    assert res_nf.exit_code == 0, res_nf.output
+    payload_nf = json.loads(res_nf.stdout)
+    assert payload_nf["status"] == "not_found"
+    assert payload_nf["citations"] == []
+
+    # Empty question -> error
+    res_empty = runner.invoke(app, ["ask", "   "])
+    assert res_empty.exit_code == 1
+    payload_empty = json.loads(res_empty.stdout)
+    assert payload_empty["status"] == "error"
+
+
+def test_prep_eval_and_debug_output(monkeypatch, tmp_path: Path) -> None:
+    docs_dir = tmp_path / "docs"
+    docs_dir.mkdir()
+    (docs_dir / "AG Pairs.md").write_text(
+        "# Special Subsequences\n\n## Constraints\n"
+        "Use long to prevent overflow when N <= 10^5.\n",
+        encoding="utf-8",
+    )
+    golden_path = tmp_path / "golden.jsonl"
+    golden_path.write_text(
+        '{"id": "q01", "kind": "basic", "question": "Why long in AG Pairs?", '
+        '"expect": "found", "cite": "AG Pairs.md", "include_all": ["long"], '
+        '"include_any": ["overflow"], "exclude": []}\n'
+        '{"id": "q02", "kind": "basic", "question": "Why long in AG Pairs?", '
+        '"expect": "found", "cite": "Missing.md", "include_all": ["nonexistent_term"], '
+        '"include_any": [], "exclude": []}\n',
+        encoding="utf-8",
+    )
+
+    monkeypatch.setenv("PREP_BUDDY_FAKE", "1")
+    monkeypatch.setenv("PREP_BUDDY_DOCS_DIR", str(docs_dir))
+    monkeypatch.setenv("PREP_BUDDY_INDEX_PATH", str(tmp_path / "index.json"))
+    monkeypatch.setenv("PREP_BUDDY_CACHE_PATH", str(tmp_path / "embed_cache.json"))
+    monkeypatch.setenv("PREP_BUDDY_EVAL_PATH", str(golden_path))
+
+    assert runner.invoke(app, ["index"]).exit_code == 0
+
+    res = runner.invoke(app, ["eval", "--debug"])
+    assert res.exit_code == 0, res.output
+    assert "1/2" in res.output
+    assert "50.0%" in res.output
+    assert "q02" in res.output
+    assert "Missing.md" in res.output
+
+
