@@ -122,7 +122,16 @@ class WebService:
 
         try:
             embedder = Embedder(self.settings)
-            query_vec = embedder.embed_texts([question], is_query=True)[0]
+            if (
+                self.settings.fake_mode
+                and search_store.vectors
+                and len(search_store.vectors[0]) != 384
+            ):
+                query_vec = embedder.embed_texts(
+                    [question], is_query=True, dim=len(search_store.vectors[0])
+                )[0]
+            else:
+                query_vec = embedder.embed_texts([question], is_query=True)[0]
             hits = hybrid_search(
                 search_store,
                 query_vec,

@@ -17,7 +17,14 @@ _STOPWORDS = {
     "what", "when", "where", "which", "who", "whom", "whose", "why", "how",
     "can", "could", "should", "would", "must", "does", "did", "not", "into",
     "use", "used", "using", "you", "your", "all", "any", "its", "than", "then",
+    "find", "give", "show", "tell", "time", "space", "complexity",
     "problem", "algorithm", "explain", "answer", "variable", "data", "type",
+}
+_KEY_LARGE_FILE_HEADINGS = {
+    "## Optimal",
+    "## Constraints and Observations",
+    "## Key Learnings",
+    "## Core Idea & Mental Model",
 }
 
 
@@ -99,6 +106,11 @@ def hybrid_search(
 
     matrix = np.asarray(store.vectors, dtype=np.float32)
     q = np.asarray(query_vector, dtype=np.float32)
+    if matrix.ndim != 2 or matrix.shape[1] != q.shape[0]:
+        raise ValueError(
+            f"Embedding dimension mismatch: index has {matrix.shape[1] if matrix.ndim == 2 else 0}d vectors "
+            f"(model={store.embed_model!r}), query has {q.shape[0]}d. Run `prep index` to rebuild."
+        )
     q_norm = float(np.linalg.norm(q))
     if q_norm > 0:
         q = q / q_norm
@@ -150,5 +162,14 @@ def hybrid_search(
                     if key not in present:
                         present.add(key)
                         top_hits.append(SearchHit(chunk=sibling, score=top_hits[0].score))
+            elif target_file == top_hits[0].chunk.doc_file and any(
+                t in _distinctive_tokens(target_file) for t in query_tokens
+            ):
+                for sibling in file_chunks:
+                    if sibling.heading in _KEY_LARGE_FILE_HEADINGS:
+                        key = (sibling.doc_file, sibling.heading, sibling.content_hash)
+                        if key not in present:
+                            present.add(key)
+                            top_hits.append(SearchHit(chunk=sibling, score=top_hits[0].score))
 
     return top_hits

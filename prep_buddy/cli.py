@@ -45,7 +45,12 @@ def answer_question(question: str, settings: Settings) -> AskResponse:
     try:
         store = IndexStore.load(settings.index_path)
         embedder = Embedder(settings)
-        query_vec = embedder.embed_texts([question], is_query=True)[0]
+        if settings.fake_mode and store.vectors and len(store.vectors[0]) != 384:
+            query_vec = embedder.embed_texts(
+                [question], is_query=True, dim=len(store.vectors[0])
+            )[0]
+        else:
+            query_vec = embedder.embed_texts([question], is_query=True)[0]
         hits = hybrid_search(
             store,
             query_vec,

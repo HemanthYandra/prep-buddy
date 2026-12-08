@@ -39,7 +39,9 @@ def test_fake_embeddings_are_deterministic_and_normalized(tmp_path: Path) -> Non
     v_related = embedder.embed_texts(["maximum subarray sum Kadane"])[0]
     v_unrelated = embedder.embed_texts(["Consistent hashing virtual nodes ring"])[0]
 
+    assert v1 is not None
     assert np.allclose(v1, v2)
+    assert len(v1) == 384
     assert np.isclose(np.linalg.norm(v1), 1.0, atol=1e-5)
     assert float(np.dot(v1, v_related)) > float(np.dot(v1, v_unrelated))
 

@@ -304,3 +304,62 @@ def test_hybrid_search_expands_concept_file_at_rank_4_even_behind_other_concept_
     assert any("String Immutability" in h.chunk.heading for h in hits)
 
 
+def test_hybrid_search_raises_clear_error_on_dimension_mismatch() -> None:
+    import pytest
+
+    chunks = [DocChunk(doc_file="a.md", heading="## H", text="text", content_hash="h1")]
+    store = IndexStore(embed_model="fastembed:BAAI/bge-small-en-v1.5", chunks=chunks, vectors=[[1.0] * 384])
+
+    with pytest.raises(ValueError, match="dimension mismatch"):
+        hybrid_search(store=store, query_vector=[1.0] * 256, query_text="test", top_k=5, threshold=0.25)
+
+
+def test_hybrid_search_retrieves_equilibrium_index_optimal_for_nl_question() -> None:
+    # Build >12 chunks for Equilibrium Index so small-file expansion alone doesn't trigger
+    eq_chunks = [
+        DocChunk(
+            doc_file="Equilibrium Index of an Array.md",
+            heading=f"## Filler {i}",
+            text="Array index element.",
+            content_hash=f"eq_f{i}",
+        )
+        for i in range(13)
+    ] + [
+        DocChunk(
+            doc_file="Equilibrium Index of an Array.md",
+            heading="### Complexity",
+            text="Time Complexity: O(N), Space Complexity: O(1).",
+            content_hash="eq_comp",
+        ),
+        DocChunk(
+            doc_file="Equilibrium Index of an Array.md",
+            heading="## Optimal",
+            text="Compute totalSum and leftSum, then rightSum = totalSum - leftSum - A[i].",
+            content_hash="eq_opt",
+        ),
+    ]
+    other_chunks = [
+        DocChunk(
+            doc_file=f"Other {i}.md",
+            heading="### Complexity",
+            text="Time Complexity: O(N), Space Complexity: O(1).",
+            content_hash=f"oth_{i}",
+        )
+        for i in range(5)
+    ]
+    all_chunks = other_chunks + eq_chunks
+    vectors = [[0.9, 0.43]] * 5 + [[0.2, 0.98]] * 13 + [[0.85, 0.52], [0.2, 0.98]]
+    store = IndexStore(embed_model="fake", chunks=all_chunks, vectors=vectors)
+
+    hits = hybrid_search(
+        store=store,
+        query_vector=[1.0, 0.0],
+        query_text="How do you find Equilibrium Index in O(N) time and O(1) space?",
+        top_k=5,
+        threshold=0.25,
+    )
+
+    assert hits[0].chunk.doc_file == "Equilibrium Index of an Array.md"
+    assert any(h.chunk.heading == "## Optimal" for h in hits)
+
+

@@ -17,8 +17,25 @@
       --amber: #f59e0b;
       --green: #34d399;
       --red: #f87171;
+      --code-bg: #0f0f0e;
+      --code-cmt: #6e6c65;
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    :root[data-theme="light"] {
+      --bg: #faf9f5;
+      --sidebar: #f2f0e9;
+      --surface: #ffffff;
+      --surface-2: #edeae1;
+      --border: rgba(20, 20, 19, 0.12);
+      --text: #1c1b18;
+      --muted: #5c5a52;
+      --accent: #c85f3d;
+      --amber: #b45309;
+      --green: #059669;
+      --red: #dc2626;
+      --code-bg: #f4f2eb;
+      --code-cmt: #78746a;
     }
     * { box-sizing: border-box; }
     html, body { height: 100%; margin: 0; }
@@ -43,12 +60,25 @@
       gap: 14px;
       overflow-y: auto;
     }
+    .brand-header {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 0 4px;
+    }
     .brand-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 0 4px;
+      min-width: 0;
+    }
+    .brand-row .icon-btn {
+      flex-shrink: 0;
+    }
+    .brand-meta {
+      display: flex;
+      align-items: center;
     }
     .brand {
       display: flex;
@@ -383,7 +413,7 @@
       color: var(--accent);
     }
     pre {
-      background: #0f0f0e;
+      background: var(--code-bg);
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 12px;
@@ -395,7 +425,7 @@
     pre code { color: var(--text); }
     .tok-kw { color: var(--accent); font-weight: 600; }
     .tok-str { color: var(--green); }
-    .tok-cmt { color: #6e6c65; font-style: italic; }
+    .tok-cmt { color: var(--code-cmt); font-style: italic; }
 
     .vault-grid { display: grid; grid-template-columns: 270px 1fr; gap: 16px; }
     @media (max-width: 840px) {
@@ -431,9 +461,14 @@
 </head>
 <body>
   <aside class="sidebar">
-    <div class="brand-row">
-      <div class="brand"><span class="brand-dot"></span> Prep Buddy</div>
-      <div id="health-pill" class="pill">Loading...</div>
+    <div class="brand-header">
+      <div class="brand-row">
+        <div class="brand"><span class="brand-dot"></span> Prep Buddy</div>
+        <button id="theme-toggle" class="icon-btn" title="Toggle Light / Dark theme" aria-label="Toggle theme">☀</button>
+      </div>
+      <div class="brand-meta">
+        <div id="health-pill" class="pill">Loading...</div>
+      </div>
     </div>
 
     <button id="new-chat-btn" class="new-chat-btn">+ New chat</button>
@@ -528,6 +563,24 @@
   </main>
 
   <script>
+    const THEME_KEY = "prep_buddy_theme";
+    function applyTheme(theme) {
+      const normalized = theme === "light" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", normalized);
+      const btn = document.getElementById("theme-toggle");
+      if (btn) btn.textContent = normalized === "light" ? "☾" : "☀";
+      try { localStorage.setItem(THEME_KEY, normalized); } catch (_err) {}
+    }
+    try {
+      applyTheme(localStorage.getItem(THEME_KEY) || "dark");
+    } catch (_err) {
+      applyTheme("dark");
+    }
+    document.getElementById("theme-toggle").addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme") || "dark";
+      applyTheme(current === "dark" ? "light" : "dark");
+    });
+
     const STORAGE_KEY = "prep_buddy_chats_v1";
     let threads = [];
     let activeThreadId = null;

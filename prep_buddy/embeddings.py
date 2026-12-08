@@ -12,7 +12,7 @@ import numpy as np
 
 from prep_buddy.config import Settings
 
-_FAKE_DIM = 256
+_FAKE_DIM = 384
 _DEFAULT_FASTEMBED_MODEL = "BAAI/bge-small-en-v1.5"
 _BGE_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 _BATCH_SIZE = 50
@@ -30,9 +30,10 @@ def _is_rate_limit_error(exc: Exception) -> bool:
     return "429" in msg or "RESOURCE_EXHAUSTED" in msg
 
 
-def _fake_embed(text: str) -> list[float]:
+def _fake_embed(text: str, dim: int = _FAKE_DIM) -> list[float]:
     """Build a deterministic L2-normalized feature-hashed vector for offline testing."""
-    vec = np.zeros(_FAKE_DIM, dtype=np.float32)
+    target_dim = dim if dim > 0 else _FAKE_DIM
+    vec = np.zeros(target_dim, dtype=np.float32)
     tokens = _TOKEN_RE.findall(text.lower())
     if not tokens:
         vec[0] = 1.0
@@ -40,7 +41,7 @@ def _fake_embed(text: str) -> list[float]:
 
     for tok in tokens:
         digest = hashlib.blake2b(tok.encode("utf-8"), digest_size=8).digest()
-        idx = int.from_bytes(digest[:4], "little") % _FAKE_DIM
+        idx = int.from_bytes(digest[:4], "little") % target_dim
         sign = 1.0 if (digest[4] & 1) == 0 else -1.0
         vec[idx] += sign
 
@@ -114,12 +115,15 @@ class Embedder:
                     continue
                 raise
 
-    def embed_texts(self, texts: list[str], is_query: bool = False) -> list[list[float]]:
+    def embed_texts(
+        self, texts: list[str], is_query: bool = False, dim: int | None = None
+    ) -> list[list[float]]:
         """Embed a list of texts into L2-normalized float vectors."""
         if not texts:
             return []
         if self.settings.fake_mode:
-            return [_fake_embed(t) for t in texts]
+            target_dim = dim if dim and dim > 0 else _FAKE_DIM
+            return [_fake_embed(t, dim=target_dim) for t in texts]
         if self.settings.embed_provider == "fastembed":
             return self._embed_fastembed(texts, is_query=is_query)
 

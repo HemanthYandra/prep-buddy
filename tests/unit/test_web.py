@@ -342,6 +342,9 @@ def test_web_vault_upload_and_split_pane_ui(tmp_path: Path) -> None:
         "#141413",
         "#d97757",
         "780px",
+        "prep_buddy_theme",
+        "data-theme",
+        "theme-toggle",
     ):
         assert marker in html
 
