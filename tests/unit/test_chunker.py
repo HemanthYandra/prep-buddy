@@ -48,15 +48,32 @@ def test_chunk_directory_skips_deprecated_files(tmp_path: Path) -> None:
     assert all(c.doc_file == "active.md" for c in chunks)
 
 
-def test_chunk_directory_recurses_subdirectories_with_posix_paths(tmp_path: Path) -> None:
+def test_chunk_directory_recurses_subdirectories_keeps_basename_and_rel_path(tmp_path: Path) -> None:
     docs_dir = tmp_path / "docs"
-    sub_dir = docs_dir / "arrays"
+    sub_dir = docs_dir / "01. Intermediate Module"
     sub_dir.mkdir(parents=True)
     (docs_dir / "top.md").write_text("# Top\nTop content.\n", encoding="utf-8")
-    (sub_dir / "nested.md").write_text("# Nested\nNested content.\n", encoding="utf-8")
+    (sub_dir / "AG Pairs.md").write_text("# AG Pairs\nNested content.\n", encoding="utf-8")
 
     chunks, stats = chunk_directory(docs_dir)
 
     assert stats["indexed_files"] == 2
-    assert {c.doc_file for c in chunks} == {"top.md", "arrays/nested.md"}
+    assert {c.doc_file for c in chunks} == {"top.md", "AG Pairs.md"}
+    assert {c.rel_path for c in chunks} == {"top.md", "01. Intermediate Module/AG Pairs.md"}
+
+
+def test_chunk_directory_skips_hidden_files_and_directories(tmp_path: Path) -> None:
+    docs_dir = tmp_path / "docs"
+    docs_dir.mkdir()
+    (docs_dir / "visible.md").write_text("# Visible\nKeep.\n", encoding="utf-8")
+    (docs_dir / ".hidden.md").write_text("# Hidden\nSkip.\n", encoding="utf-8")
+    for hidden_dir in (".obsidian", ".trash", ".git"):
+        d = docs_dir / hidden_dir
+        d.mkdir()
+        (d / "ignored.md").write_text("# Ignored\nSkip.\n", encoding="utf-8")
+
+    chunks, stats = chunk_directory(docs_dir)
+
+    assert stats["indexed_files"] == 1
+    assert [c.doc_file for c in chunks] == ["visible.md"]
 

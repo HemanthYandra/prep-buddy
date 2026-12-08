@@ -300,9 +300,81 @@ def test_system_instruction_enforces_plain_text_big_o_and_phrasing() -> None:
     assert "LaTeX" in _SYSTEM_INSTRUCTION
     assert "exact variable names" in _SYSTEM_INSTRUCTION
     assert "do not paraphrase" in _SYSTEM_INSTRUCTION.lower()
-    assert "specific algorithm or topic" in _SYSTEM_INSTRUCTION.lower()
+    assert "specific algorithm, data structure, or topic" in _SYSTEM_INSTRUCTION.lower()
     assert "StringBuilder" in _SYSTEM_INSTRUCTION
+    assert "char[]" in _SYSTEM_INSTRUCTION
     assert "immutable" in _SYSTEM_INSTRUCTION
     assert "reverse each row" in _SYSTEM_INSTRUCTION
+    assert "outside knowledge" in _SYSTEM_INSTRUCTION.lower()
+    assert "underlying property" in _SYSTEM_INSTRUCTION.lower()
+    assert "recommended alternatives" in _SYSTEM_INSTRUCTION.lower()
+
+
+def test_live_generator_not_found_sanitizes_answer_and_clears_citations(tmp_path: Path) -> None:
+    gen = AnswerGenerator(_make_settings(tmp_path, fake=False))
+    mock_client = MagicMock()
+    mock_resp = MagicMock()
+    mock_resp.text = (
+        '{"status": "not_found", '
+        '"answer": "The docs do not mention Dijkstra or priority queue.", '
+        '"citations": [{"doc_file": "AG Pairs.md", "heading": "## Optimal"}]}'
+    )
+    mock_client.models.generate_content.return_value = mock_resp
+    gen._client = mock_client
+
+    hits = [
+        SearchHit(
+            chunk=DocChunk(
+                doc_file="AG Pairs.md",
+                heading="## Optimal",
+                text="Count AG pairs.",
+                content_hash="h1",
+            ),
+            score=0.30,
+        )
+    ]
+
+    resp = gen.generate("How does Dijkstra use a priority queue?", hits)
+    assert resp.status == "not_found"
+    assert resp.citations == []
+    assert "priority queue" not in resp.answer.lower()
+    assert resp.answer == "The provided docs do not contain information about this topic."
+
+
+def test_live_generator_parses_json_with_invalid_backslash_escapes(tmp_path: Path) -> None:
+    gen = AnswerGenerator(_make_settings(tmp_path, fake=False))
+    mock_client = MagicMock()
+    mock_resp = MagicMock()
+    # Raw JSON string with invalid escapes like \(long\), \times, and \s
+    mock_resp.text = (
+        '{"status": "answered", '
+        '"answer": "Cast with \\(long\\) a * b; 32-bit int overflows at 2 \\times 10^9 \\s.", '
+        '"citations": [{"doc_file": "Concept - Bit Manipulation Basics.md", '
+        '"heading": "## 3. Signed Representation, Bit Ranges & Overflow"}]}'
+    )
+    mock_client.models.generate_content.return_value = mock_resp
+    gen._client = mock_client
+
+    hits = [
+        SearchHit(
+            chunk=DocChunk(
+                doc_file="Concept - Bit Manipulation Basics.md",
+                heading="## 3. Signed Representation, Bit Ranges & Overflow",
+                text="Cast an operand first: long c = (long) a * b;",
+                content_hash="h1",
+            ),
+            score=0.85,
+        )
+    ]
+
+    resp = gen.generate("Why does long c = a * b risk overflow?", hits)
+    assert resp.status == "answered"
+    assert "long" in resp.answer
+    assert resp.citations == [
+        {
+            "doc_file": "Concept - Bit Manipulation Basics.md",
+            "heading": "## 3. Signed Representation, Bit Ranges & Overflow",
+        }
+    ]
 
 

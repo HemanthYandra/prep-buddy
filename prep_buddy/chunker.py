@@ -21,6 +21,7 @@ class DocChunk:
     heading: str
     text: str
     content_hash: str
+    rel_path: str = ""
 
     def to_dict(self) -> dict[str, str]:
         return asdict(self)
@@ -32,6 +33,7 @@ class DocChunk:
             heading=data["heading"],
             text=data["text"],
             content_hash=data["content_hash"],
+            rel_path=data.get("rel_path", data["doc_file"]),
         )
 
 
@@ -58,10 +60,15 @@ def _make_hash(doc_file: str, heading: str, text: str) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
-def chunk_markdown(doc_file: str, content: str) -> list[DocChunk]:
+def chunk_markdown(
+    doc_file: str,
+    content: str,
+    rel_path: str | None = None,
+) -> list[DocChunk]:
     """Split a Markdown document by #, ##, ### headings into DocChunk objects."""
     cleaned = strip_frontmatter_and_comments(content)
     chunks: list[DocChunk] = []
+    effective_rel_path = rel_path if rel_path is not None else doc_file
 
     current_heading = f"# {Path(doc_file).stem}"
     current_lines: list[str] = []
@@ -75,7 +82,8 @@ def chunk_markdown(doc_file: str, content: str) -> list[DocChunk]:
                     doc_file=doc_file,
                     heading=current_heading,
                     text=text,
-                    content_hash=_make_hash(doc_file, current_heading, text),
+                    content_hash=_make_hash(effective_rel_path, current_heading, text),
+                    rel_path=effective_rel_path,
                 )
             )
 
@@ -110,12 +118,15 @@ def chunk_directory(docs_dir: Path) -> tuple[list[DocChunk], dict[str, object]]:
     skipped_files: list[str] = []
 
     for md_path in sorted(docs_dir.rglob("*.md")):
-        rel_path = md_path.relative_to(docs_dir).as_posix()
+        rel = md_path.relative_to(docs_dir)
+        if any(part.startswith(".") for part in rel.parts):
+            continue
+        rel_path = rel.as_posix()
         raw = md_path.read_text(encoding="utf-8")
         if is_deprecated(raw):
             skipped_files.append(rel_path)
             continue
-        file_chunks = chunk_markdown(rel_path, raw)
+        file_chunks = chunk_markdown(md_path.name, raw, rel_path=rel_path)
         all_chunks.extend(file_chunks)
         indexed_files += 1
 

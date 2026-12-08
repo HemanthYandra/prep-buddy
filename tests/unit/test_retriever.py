@@ -128,3 +128,179 @@ def test_hybrid_search_includes_sibling_chunks_of_small_top_file() -> None:
     assert "### Complexity" in headings
     assert "## Key Learnings" in headings
 
+
+def test_hybrid_search_prefers_concept_note_over_mistake_note() -> None:
+    chunks = [
+        DocChunk(
+            doc_file="Mistake - Array Boundaries, In-Place Mutation & Overflow.md",
+            heading="## Why It Failed",
+            text="Java evaluates int * int in 32-bit int before widening to long, causing overflow.",
+            content_hash="h1",
+        ),
+        DocChunk(
+            doc_file="Concept - Bit Manipulation Basics.md",
+            heading="## 3. Signed Representation, Bit Ranges & Overflow",
+            text="In long c = a * b, a * b overflows in 32-bit int before widening to long; cast (long) a * b.",
+            content_hash="h2",
+        ),
+    ]
+    # Give Mistake note slightly higher raw cosine than Concept note
+    vectors = [
+        [0.85, 0.52],
+        [0.80, 0.60],
+    ]
+    store = IndexStore(embed_model="fake", chunks=chunks, vectors=vectors)
+
+    hits = hybrid_search(
+        store=store,
+        query_vector=[1.0, 0.0],
+        query_text="In Java, why does long c = a * b still risk integer overflow when a and b are int?",
+        top_k=5,
+        threshold=0.25,
+    )
+
+    assert hits[0].chunk.doc_file == "Concept - Bit Manipulation Basics.md"
+
+
+def test_hybrid_search_surfaces_concept_strings_for_ascii_concatenation() -> None:
+    chunks = [
+        DocChunk(
+            doc_file="Alice and Capitalizing.md",
+            heading="## Approach",
+            text="Convert ASCII characters in Java.",
+            content_hash="h1",
+        ),
+        DocChunk(
+            doc_file="Concept - Strings & Immutability.md",
+            heading="## ASCII & Case Toggling",
+            text="ASCII difference is 32. Repeated += on String in a loop degrades to O(N^2); use StringBuilder or char[].",
+            content_hash="h2",
+        ),
+        DocChunk(
+            doc_file="Concept - Strings & Immutability.md",
+            heading="## String Immutability & `StringBuilder`",
+            text="String is immutable; use StringBuilder for incremental appends.",
+            content_hash="h3",
+        ),
+    ]
+    vectors = [
+        [0.78, 0.62],
+        [0.75, 0.66],
+        [0.40, 0.91],
+    ]
+    store = IndexStore(embed_model="fake", chunks=chunks, vectors=vectors)
+
+    hits = hybrid_search(
+        store=store,
+        query_vector=[1.0, 0.0],
+        query_text="What is the ASCII difference between uppercase and lowercase letters, and why avoid += String concatenation in a loop?",
+        top_k=5,
+        threshold=0.25,
+    )
+
+    assert hits[0].chunk.doc_file == "Concept - Strings & Immutability.md"
+    assert any("String Immutability" in h.chunk.heading for h in hits)
+
+
+def test_hybrid_search_expands_small_concept_file_even_when_second_in_top_hits() -> None:
+    chunks = [
+        DocChunk(
+            doc_file="Toggle Case.md",
+            heading="## Intuition",
+            text="ASCII difference is 32.",
+            content_hash="h1",
+        ),
+        DocChunk(
+            doc_file="Concept - Strings & Immutability.md",
+            heading="## ASCII & Case Toggling",
+            text="ASCII difference is 32; repeated += on String degrades to O(N^2).",
+            content_hash="h2",
+        ),
+        DocChunk(
+            doc_file="Concept - Strings & Immutability.md",
+            heading="## String Immutability & `StringBuilder`",
+            text="String is immutable; use StringBuilder or char[].",
+            content_hash="h3",
+        ),
+    ]
+    vectors = [
+        [0.95, 0.31],
+        [0.80, 0.60],
+        [0.0, 1.0],
+    ]
+    store = IndexStore(embed_model="fake", chunks=chunks, vectors=vectors)
+
+    hits = hybrid_search(
+        store=store,
+        query_vector=[1.0, 0.0],
+        query_text="ASCII difference 32",
+        top_k=5,
+        threshold=0.25,
+    )
+
+    assert any("String Immutability" in h.chunk.heading for h in hits)
+
+
+def test_hybrid_search_expands_concept_file_up_to_12_chunks() -> None:
+    chunks = [
+        DocChunk(
+            doc_file="Concept - Strings & Immutability.md",
+            heading=f"## Section {i}",
+            text="String immutability and StringBuilder." if i == 9 else f"Section {i} content.",
+            content_hash=f"h{i}",
+        )
+        for i in range(10)
+    ]
+    vectors = [[1.0, 0.0]] + [[0.0, 1.0]] * 9
+    store = IndexStore(embed_model="fake", chunks=chunks, vectors=vectors)
+
+    hits = hybrid_search(
+        store=store,
+        query_vector=[1.0, 0.0],
+        query_text="String immutability",
+        top_k=2,
+        threshold=0.25,
+    )
+
+    assert len(hits) == 10
+    assert any(h.chunk.heading == "## Section 9" for h in hits)
+
+
+def test_hybrid_search_expands_concept_file_at_rank_4_even_behind_other_concept_file() -> None:
+    chunks = [
+        DocChunk(doc_file="Other1.md", heading="## A", text="alpha", content_hash="h1"),
+        DocChunk(doc_file="Concept - First.md", heading="## B", text="beta", content_hash="h2"),
+        DocChunk(doc_file="Other2.md", heading="## C", text="gamma", content_hash="h3"),
+        DocChunk(
+            doc_file="Concept - Strings & Immutability.md",
+            heading="## ASCII & Case Toggling",
+            text="ASCII difference is 32.",
+            content_hash="h4",
+        ),
+        DocChunk(
+            doc_file="Concept - Strings & Immutability.md",
+            heading="## String Immutability & `StringBuilder`",
+            text="String is immutable; use StringBuilder or char[].",
+            content_hash="h5",
+        ),
+    ]
+    vectors = [
+        [0.95, 0.31],
+        [0.90, 0.43],
+        [0.85, 0.52],
+        [0.80, 0.60],
+        [0.0, 1.0],
+    ]
+    store = IndexStore(embed_model="fake", chunks=chunks, vectors=vectors)
+
+    hits = hybrid_search(
+        store=store,
+        query_vector=[1.0, 0.0],
+        query_text="unrelated",
+        top_k=4,
+        threshold=0.25,
+    )
+
+    assert any("String Immutability" in h.chunk.heading for h in hits)
+
+

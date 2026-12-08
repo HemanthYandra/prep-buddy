@@ -11,7 +11,7 @@ import numpy as np
 from prep_buddy.search import IndexStore, SearchHit
 
 _TOKEN_RE = re.compile(r"[a-z0-9_^]+")
-_SMALL_FILE_MAX_CHUNKS = 6
+_SMALL_FILE_MAX_CHUNKS = 12
 _STOPWORDS = {
     "the", "and", "for", "that", "with", "this", "from", "are", "was", "were",
     "what", "when", "where", "which", "who", "whom", "whose", "why", "how",
@@ -29,11 +29,21 @@ def _distinctive_tokens(text: str) -> set[str]:
     }
 
 
+def _stem_variants(tokens: set[str]) -> set[str]:
+    expanded = set(tokens)
+    for tok in tokens:
+        if len(tok) >= 5 and tok.endswith("s"):
+            expanded.add(tok[:-1])
+    return expanded
+
+
 def _chunk_token_sets(store: IndexStore) -> tuple[list[set[str]], Counter[str]]:
     body_sets: list[set[str]] = []
     df: Counter[str] = Counter()
     for chunk in store.chunks:
-        tokens = set(_TOKEN_RE.findall(f"{chunk.doc_file} {chunk.heading} {chunk.text}".lower()))
+        tokens = _stem_variants(
+            set(_TOKEN_RE.findall(f"{chunk.doc_file} {chunk.heading} {chunk.text}".lower()))
+        )
         body_sets.append(tokens)
         for tok in tokens:
             df[tok] += 1
@@ -50,12 +60,13 @@ def _lexical_boost(
 ) -> float:
     if not query_tokens:
         return 0.0
-    stem_tokens = set(_TOKEN_RE.findall(Path(doc_file).stem.lower()))
-    heading_tokens = set(_TOKEN_RE.findall(heading.lower()))
+    stem_tokens = _stem_variants(set(_TOKEN_RE.findall(Path(doc_file).stem.lower())))
+    heading_tokens = _stem_variants(set(_TOKEN_RE.findall(heading.lower())))
+    expanded_query = _stem_variants(query_tokens)
 
-    filename_matches = len(query_tokens & stem_tokens)
-    heading_matches = len(query_tokens & heading_tokens)
-    body_matches = query_tokens & chunk_tokens
+    filename_matches = len(expanded_query & stem_tokens)
+    heading_matches = len(expanded_query & heading_tokens)
+    body_matches = expanded_query & chunk_tokens
 
     rare_cutoff = max(1, int(0.08 * total_chunks))
     rare_matches = sum(1 for tok in body_matches if df.get(tok, 0) <= rare_cutoff)
@@ -65,6 +76,13 @@ def _lexical_boost(
     boost += min(0.12, heading_matches * 0.06)
     boost += min(0.24, rare_matches * 0.08)
     boost += min(0.06, common_matches * 0.02)
+
+    if body_matches or filename_matches or heading_matches:
+        if doc_file.startswith("Concept - "):
+            boost += 0.25
+        elif doc_file.startswith("Mistake - "):
+            boost -= 0.20
+
     return boost
 
 
@@ -115,16 +133,22 @@ def hybrid_search(
     scored.sort(key=lambda h: h.score, reverse=True)
     top_hits = scored[:top_k]
 
-    # Include all sibling chunks of a top-matched small file so trailing sections (e.g. Complexity)
-    # are never cut off.
+    # Include all sibling chunks of a top-matched small file (and any top-ranked Concept small file)
+    # so trailing or introductory sections (e.g. Complexity, StringBuilder) are never cut off.
     if top_hits:
-        top_file = top_hits[0].chunk.doc_file
-        file_chunks = [c for c in store.chunks if c.doc_file == top_file]
-        if len(file_chunks) <= _SMALL_FILE_MAX_CHUNKS:
-            present = {(h.chunk.doc_file, h.chunk.heading, h.chunk.content_hash) for h in top_hits}
-            for sibling in file_chunks:
-                key = (sibling.doc_file, sibling.heading, sibling.content_hash)
-                if key not in present:
-                    top_hits.append(SearchHit(chunk=sibling, score=top_hits[0].score))
+        expand_files: list[str] = [top_hits[0].chunk.doc_file]
+        for h in top_hits:
+            if h.chunk.doc_file.startswith("Concept - ") and h.chunk.doc_file not in expand_files:
+                expand_files.append(h.chunk.doc_file)
+
+        present = {(h.chunk.doc_file, h.chunk.heading, h.chunk.content_hash) for h in top_hits}
+        for target_file in expand_files:
+            file_chunks = [c for c in store.chunks if c.doc_file == target_file]
+            if len(file_chunks) <= _SMALL_FILE_MAX_CHUNKS:
+                for sibling in file_chunks:
+                    key = (sibling.doc_file, sibling.heading, sibling.content_hash)
+                    if key not in present:
+                        present.add(key)
+                        top_hits.append(SearchHit(chunk=sibling, score=top_hits[0].score))
 
     return top_hits
