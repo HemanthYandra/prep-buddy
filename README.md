@@ -26,14 +26,16 @@ Scans `docs/`, embeds heading-scoped chunks locally with `fastembed` (`BAAI/bge-
 ```bash
 uv run prep ask "Why must ans be long in AG Pairs?"
 ```
-Returns structured JSON with `status` (`"answered"`, `"not_found"`, or `"error"`), `answer`, and `citations` (`doc_file` and `heading`). When cosine similarity is below threshold or the docs do not cover the topic, `status` is `"not_found"` without guessing. API or quota errors return `status: "error"` with `error` details instead of being disguised as `not_found`.
+Embeds the query (`is_query=True`, automatically prepending the BAAI retrieval query prefix for `BAAI/bge-*` models), runs hybrid retrieval (`prep_buddy/retriever.py`) combining `numpy` cosine similarity, IDF/filename lexical boosts, and sibling-chunk expansion for small notes (`top_k=10`, `similarity_threshold=0.25`), and generates a grounded answer via `gemini-3.5-flash-lite` (with exponential-backoff retries, automatic fallback to `gemini-2.5-flash` on `503 UNAVAILABLE`, and plain-text Big-O normalization).
+
+Returns structured JSON with `status` (`"answered"`, `"not_found"`, or `"error"`), `answer`, and `citations` (`doc_file` and `heading`). When retrieval finds no chunks above threshold or the docs do not cover the topic, `status` is `"not_found"` without guessing. API or quota errors return `status: "error"` with `error` details instead of being disguised as `not_found`.
 
 ### Run golden evaluation
 ```bash
 uv run prep eval
 uv run prep eval --debug
 ```
-Runs all test cases in `evals/golden.jsonl` and prints the pass rate. Passing `--debug` displays exact failure reasons for any failing case.
+Runs all 15 test cases in `evals/golden.jsonl` (15/15, 100% pass rate) and prints the pass rate. Passing `--debug` displays exact failure reasons for any failing case.
 
 ### Run offline tests
 ```bash

@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10
+
+      - name: Sync dependencies
+        run: uv sync --frozen
+
+      - name: Run offline test suite
+        env:
+          PREP_BUDDY_FAKE: "1"
+        run: uv run pytest -q
