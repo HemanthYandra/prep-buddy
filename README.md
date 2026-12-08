@@ -75,14 +75,14 @@ Runs the full `pytest` suite offline using deterministic fake embeddings and gen
 - **Prompt-injection resilience:** HTML comments (`<!-- ... -->`) are stripped before indexing, `<doc_chunk>` delimiters are escaped, and retrieved chunks are passed to the model strictly as untrusted data.
 - **Strict JSON & citations:** Every `"answered"` response cites the exact `doc_file` and section `heading` from `docs/` and never fabricates answers when topics are absent.
 
-## 2-Minute Demo Walkthrough
+## Demo Walkthrough
 
-1. **0:00–0:30 — Indexing & Offline Tests:**
+1. **Indexing & Offline Tests:**
    - Run `PREP_BUDDY_FAKE=1 uv run pytest -q` to show the full offline test suite passing without API quota.
    - Show incremental indexing with `uv run prep index --changed` (`added` / `modified` / `removed` / `unchanged` counts).
-2. **0:30–1:15 — Grounded Q&A, Citations & Guardrails:**
+2. **Grounded Q&A, Citations & Guardrails:**
    - Run `uv run prep ask "How do you find Equilibrium Index in O(N) time and O(1) space?"` to show exact `doc_file` + `heading` citations.
    - Run `uv run prep eval --debug` to show the 16-case golden eval (12 basic, 3 out-of-docs `not_found`, 1 `prompt_injection` refusal/grounding check).
-3. **1:15–2:00 — Vault Browser & Claude-Style Chat UX:**
+3. **Vault Browser & Note-Scoped Chat:**
    - Launch `uv run prep web --open`, open a multi-approach note in **Vault Browser** (e.g., `Length of the Longest Palindromic Substring`), and jump between **Brute Force** / **Optimal** via section jump pills with KaTeX math.
    - Click **Ask about this note** to launch a note-scoped chat (`Scoped to: ... ×`), trigger **Quiz me on edge cases** (interactive recall without spoiling answers), and showcase `/` slash commands + **Pinned** / **Recent** chats.
