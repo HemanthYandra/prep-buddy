@@ -3,13 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Prep Buddy — Grounded DSA Prep</title>
+  <title>Prep Buddy — DSA Knowledge Assistant</title>
   <style>
     :root {
-      --bg: #0b0b0d;
-      --surface: #131317;
-      --surface-2: #1a1a20;
-      --border: #272730;
+      --bg: #0d0e11;
+      --sidebar: #111216;
+      --surface: #14161b;
+      --surface-2: #1c1f26;
+      --border: #262932;
       --text: #f3f4f6;
       --muted: #9ca3af;
       --amber: #f59e0b;
@@ -20,78 +21,305 @@
       --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
     body {
-      margin: 0;
       font-family: var(--sans);
       background: var(--bg);
       color: var(--text);
       line-height: 1.55;
+      display: flex;
+      overflow: hidden;
     }
-    header {
-      border-bottom: 1px solid var(--border);
-      background: #0e0e11;
-      padding: 16px 24px;
+    /* Left Sidebar (260px) */
+    aside.sidebar {
+      width: 260px;
+      min-width: 260px;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 18px 14px;
+      gap: 18px;
+      overflow-y: auto;
+    }
+    .brand-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 8px;
     }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.1rem; }
-    .brand span.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--amber); display: inline-block; }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 700;
+      font-size: 1.05rem;
+      letter-spacing: -0.01em;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--amber), var(--orange));
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.5);
+    }
     .pill {
-      font-size: 0.8rem;
-      padding: 4px 10px;
+      font-size: 0.74rem;
+      padding: 3px 9px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--muted);
+      white-space: nowrap;
     }
-    .header-actions { display: flex; align-items: center; gap: 10px; }
-    button.ghost {
-      background: var(--surface-2);
-      color: var(--amber);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 4px 12px;
-      font-size: 0.8rem;
+    .side-section-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 8px;
       font-weight: 600;
+    }
+    .drop-zone {
+      border: 1px dashed var(--border);
+      background: var(--surface);
+      border-radius: 10px;
+      padding: 12px 10px;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
       cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
     }
-    button.ghost:hover { border-color: var(--amber); }
-    button.ghost:disabled { opacity: 0.55; cursor: not-allowed; }
-    nav.tabs {
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: var(--amber);
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .side-actions {
       display: flex;
+      flex-direction: column;
       gap: 8px;
-      padding: 14px 24px 0;
-      border-bottom: 1px solid var(--border);
-      background: #0e0e11;
+      margin-top: 10px;
     }
-    nav.tabs button {
+    button.primary {
+      background: linear-gradient(135deg, var(--amber), var(--orange));
+      color: #0d0e11;
+      font-weight: 700;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      cursor: pointer;
+      font-size: 0.86rem;
+    }
+    button.primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+    button.secondary:hover { border-color: var(--amber); color: var(--amber); }
+    nav.side-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    nav.side-nav button {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      text-align: left;
       background: transparent;
       color: var(--muted);
-      border: none;
-      border-bottom: 2px solid transparent;
-      padding: 10px 16px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 9px 10px;
       cursor: pointer;
-      font-size: 0.95rem;
+      font-size: 0.88rem;
       font-weight: 600;
     }
-    nav.tabs button.active {
-      color: var(--amber);
-      border-bottom-color: var(--amber);
+    nav.side-nav button:hover {
+      background: var(--surface);
+      color: var(--text);
     }
-    main { max-width: 1080px; margin: 24px auto; padding: 0 20px 48px; }
-    .panel { display: none; }
-    .panel.active { display: block; }
+    nav.side-nav button.active {
+      background: var(--surface-2);
+      color: var(--amber);
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+    .module-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .mod-pill {
+      font-size: 0.75rem;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .mod-pill:hover, .mod-pill.active {
+      border-color: var(--amber);
+      color: var(--amber);
+      background: rgba(245, 158, 11, 0.1);
+    }
+
+    /* Main Canvas */
+    main.canvas {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+      position: relative;
+    }
+    .view {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+    }
+    .view.active { display: flex; }
+
+    /* Chat View */
+    .chat-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 28px 28px 110px;
+      max-width: 880px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .hero {
+      text-align: center;
+      margin: 8vh auto 0;
+      max-width: 560px;
+    }
+    .hero-icon {
+      width: 52px;
+      height: 52px;
+      margin: 0 auto 14px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(251, 146, 60, 0.12));
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      color: var(--amber);
+    }
+    .hero h1 { margin: 0 0 8px; font-size: 1.6rem; letter-spacing: -0.02em; }
+    .hero p { margin: 0 0 20px; color: var(--muted); font-size: 0.95rem; }
+    .starter-chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+    .chip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 7px 13px;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--amber); color: var(--amber); }
+
+    .msg-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px 18px;
+      margin-bottom: 14px;
+    }
+    .msg-card.user {
+      background: var(--surface-2);
+      border-color: #2f333f;
+    }
+    .msg-role {
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .composer-wrap {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 14px 24px 20px;
+      background: linear-gradient(to top, var(--bg) 75%, transparent);
+    }
+    .composer-pill {
+      max-width: 840px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 8px 6px 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+    .composer-pill:focus-within { border-color: var(--amber); }
+    .composer-pill input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
+    }
+    .send-circle {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(135deg, var(--amber), var(--orange));
+      color: #0d0e11;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Cards, Badges, Code, Quiz & Vault */
+    .panel-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 28px 48px;
+      max-width: 980px;
+      width: 100%;
+      margin: 0 auto;
+    }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 12px;
       padding: 18px;
       margin-bottom: 16px;
     }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; }
-    input, textarea {
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    input.field, textarea.field {
       width: 100%;
       background: var(--surface-2);
       color: var(--text);
@@ -99,22 +327,12 @@
       border-radius: 8px;
       padding: 10px 12px;
       font-family: var(--sans);
-      font-size: 0.95rem;
+      font-size: 0.94rem;
     }
-    input:focus, textarea:focus { outline: none; border-color: var(--amber); }
-    button.primary {
-      background: linear-gradient(135deg, var(--amber), var(--orange));
-      color: #0b0b0d;
-      font-weight: 700;
-      border: none;
-      border-radius: 8px;
-      padding: 10px 18px;
-      cursor: pointer;
-    }
-    button.primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    input.field:focus, textarea.field:focus { outline: none; border-color: var(--amber); }
     .badge {
       display: inline-block;
-      font-size: 0.78rem;
+      font-size: 0.74rem;
       font-weight: 700;
       padding: 2px 9px;
       border-radius: 999px;
@@ -126,36 +344,42 @@
     .cite {
       display: inline-block;
       margin: 4px 6px 0 0;
-      padding: 4px 10px;
+      padding: 3px 9px;
       background: var(--surface-2);
       border: 1px solid var(--border);
       border-radius: 6px;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       color: var(--orange);
     }
     pre {
-      background: #09090b;
+      background: #090a0d;
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 12px;
       overflow-x: auto;
       font-family: var(--mono);
-      font-size: 0.85rem;
+      font-size: 0.84rem;
     }
     code { font-family: var(--mono); color: #fbbf24; }
     pre code { color: #e5e7eb; }
     .tok-kw { color: #fb923c; font-weight: 600; }
     .tok-str { color: #34d399; }
     .tok-cmt { color: #6b7280; font-style: italic; }
-    .vault-grid { display: grid; grid-template-columns: 300px 1fr; gap: 16px; }
-    @media (max-width: 780px) { .vault-grid { grid-template-columns: 1fr; } }
+
+    .vault-grid { display: grid; grid-template-columns: 280px 1fr; gap: 16px; }
+    @media (max-width: 840px) {
+      body { flex-direction: column; overflow: auto; }
+      aside.sidebar { width: 100%; min-width: 0; border-right: none; border-bottom: 1px solid var(--border); }
+      .vault-grid { grid-template-columns: 1fr; }
+    }
     .vault-list { max-height: 70vh; overflow-y: auto; }
     .folder-title {
-      font-size: 0.78rem;
+      font-size: 0.74rem;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.06em;
       color: var(--amber);
       margin: 12px 0 6px;
+      font-weight: 700;
     }
     .note-btn {
       width: 100%;
@@ -166,7 +390,7 @@
       border-radius: 6px;
       padding: 6px 8px;
       cursor: pointer;
-      font-size: 0.86rem;
+      font-size: 0.84rem;
     }
     .note-btn:hover, .note-btn.selected {
       background: var(--surface-2);
@@ -175,56 +399,105 @@
   </style>
 </head>
 <body>
-  <header>
-    <div class="brand"><span class="dot"></span> Prep Buddy</div>
-    <div class="header-actions">
-      <div id="health-pill" class="pill">Checking index...</div>
-      <button id="reindex-btn" class="ghost" title="Re-index changed notes">Re-index</button>
+  <aside class="sidebar">
+    <div class="brand-row">
+      <div class="brand"><span class="brand-dot"></span> Prep Buddy</div>
+      <div id="health-pill" class="pill">Loading...</div>
     </div>
-  </header>
 
-  <nav class="tabs">
-    <button class="active" data-tab="ask">Ask</button>
-    <button data-tab="quiz">Quiz</button>
-    <button data-tab="vault">Vault Browser</button>
-  </nav>
+    <div>
+      <div class="side-section-label">Knowledge Base</div>
+      <div id="upload-zone" class="drop-zone" title="Upload .md note to docs/">
+        Drop <code>.md</code> note or click to upload
+        <input id="upload-input" type="file" accept=".md" style="display:none;" />
+      </div>
+      <div id="upload-status" style="font-size:0.76rem;color:var(--muted);margin-top:6px;"></div>
+      <div class="side-actions">
+        <button id="reindex-btn" class="primary" title="Re-index changed notes">Index Content</button>
+        <button id="clear-thread-btn" class="secondary" title="Clear Thread">Clear Memory</button>
+      </div>
+    </div>
 
-  <main>
-    <section id="tab-ask" class="panel active">
-      <div id="ask-thread"></div>
-      <div class="card">
-        <div class="row">
-          <input id="ask-question" type="text" placeholder="Ask a DSA question or follow-up from your notes..." style="flex: 2; min-width: 240px;" />
-          <input id="ask-topic" type="text" placeholder="Optional topic filter (e.g. Strings)" style="flex: 1; min-width: 160px;" />
-          <button id="ask-btn" class="primary">Ask</button>
-          <button id="clear-thread-btn" class="ghost" style="border-radius: 8px; padding: 10px 14px;">Clear Thread</button>
+    <div>
+      <div class="side-section-label">Workspace</div>
+      <nav class="side-nav">
+        <button class="active" data-tab="ask"><span>Chat</span></button>
+        <button data-tab="quiz"><span>Quiz &amp; Weak Spots</span><span id="nav-stats-pill" class="pill">0</span></button>
+        <button data-tab="vault"><span>Vault Browser</span></button>
+      </nav>
+    </div>
+
+    <div>
+      <div class="side-section-label">Module Filter</div>
+      <div class="module-pills">
+        <button class="mod-pill" data-topic="Patterns">Patterns</button>
+        <button class="mod-pill" data-topic="Mistakes">Mistakes</button>
+        <button class="mod-pill" data-topic="Intermediate">Intermediate</button>
+        <button class="mod-pill" data-topic="Advanced">Advanced</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="canvas">
+    <!-- Chat View -->
+    <section id="tab-ask" class="view active">
+      <div class="chat-scroll" id="chat-scroll">
+        <div id="chat-hero" class="hero">
+          <div class="hero-icon">⚡</div>
+          <h1>DSA Study Assistant</h1>
+          <p>Ask grounded questions across your Obsidian DSA notes with exact file &amp; section citations.</p>
+          <div class="starter-chips">
+            <button class="chip" data-q="Why must ans be long in AG Pairs?">AG Pairs overflow</button>
+            <button class="chip" data-q="What is the ASCII difference between uppercase and lowercase letters, and why avoid += String concatenation?">Strings &amp; StringBuilder</button>
+            <button class="chip" data-q="How do you find Equilibrium Index in O(N) time and O(1) space?">Equilibrium Index</button>
+            <button class="chip" data-q="How do you rotate an N x M matrix by 90 degrees clockwise?">Rotate Matrix 90°</button>
+          </div>
+        </div>
+        <div id="ask-thread"></div>
+      </div>
+      <div class="composer-wrap">
+        <div class="composer-pill">
+          <input id="ask-question" type="text" placeholder="Ask a DSA question or follow-up from your notes..." />
+          <button id="ask-btn" class="send-circle" title="Send">↑</button>
         </div>
       </div>
     </section>
 
-    <section id="tab-quiz" class="panel">
-      <div class="card">
-        <div class="row" style="align-items: center; justify-content: space-between; margin-bottom: 10px;">
-          <div id="quiz-stats-bar" class="pill">Mastery: loading...</div>
+    <!-- Quiz View -->
+    <section id="tab-quiz" class="view">
+      <div class="panel-scroll">
+        <div class="card">
+          <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+            <strong style="color: var(--amber);">Active Recall &amp; Weak Spots</strong>
+            <div id="quiz-stats-bar" class="pill">Mastery: loading...</div>
+          </div>
+          <div class="row">
+            <input id="quiz-topic" class="field" type="text" placeholder="Optional topic filter (e.g. Patterns, Strings)" style="flex: 1; min-width: 200px;" />
+            <button id="quiz-gen-btn" class="primary">Generate Question</button>
+            <button id="quiz-review-btn" class="secondary">Review Weak Spots</button>
+          </div>
         </div>
-        <div class="row">
-          <input id="quiz-topic" type="text" placeholder="Optional topic filter (e.g. Patterns, Strings)" style="flex: 1; min-width: 200px;" />
-          <button id="quiz-gen-btn" class="primary">Generate Question</button>
-          <button id="quiz-review-btn" class="ghost" style="border-radius: 8px; padding: 10px 14px;">Review Weak Spots</button>
-        </div>
+        <div id="quiz-stage"></div>
       </div>
-      <div id="quiz-stage"></div>
     </section>
 
-    <section id="tab-vault" class="panel">
-      <div class="vault-grid">
-        <div class="card vault-list" id="vault-tree">Loading vault...</div>
-        <div class="card" id="vault-detail">Select a note from the left to inspect its sections.</div>
+    <!-- Vault Browser View -->
+    <section id="tab-vault" class="view">
+      <div class="panel-scroll" style="max-width: 1120px;">
+        <div class="vault-grid">
+          <div class="card vault-list" id="vault-tree">Loading vault...</div>
+          <div class="card" id="vault-detail">Select a note from the left to inspect its sections.</div>
+        </div>
       </div>
     </section>
   </main>
 
   <script>
+    let activeTopic = null;
+    let chatHistory = [];
+    let vaultLoaded = false;
+    let activeQuiz = null;
+
     function esc(s) {
       return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     }
@@ -247,6 +520,8 @@
           let block = esc(parts[i]);
           block = block.replace(/`([^`]+)`/g, "<code>$1</code>");
           block = block.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+          block = block.replace(/^\s*[-*]\s+(.+)$/gm, "<li>$1</li>");
+          block = block.replace(/(<li>.*<\/li>)/gs, "<ul>$1</ul>");
           block = block.replace(/\n/g, "<br/>");
           html += `<div>${block}</div>`;
         }
@@ -254,38 +529,84 @@
       return html;
     }
 
-    document.querySelectorAll("nav.tabs button").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.remove("active"));
-        document.querySelectorAll("main .panel").forEach((p) => p.classList.remove("active"));
-        btn.classList.add("active");
-        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
-        if (btn.dataset.tab === "vault") loadVaultTree();
-        if (btn.dataset.tab === "quiz") loadQuizStats();
-      });
+    function switchTab(tabName) {
+      document.querySelectorAll("nav.side-nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tabName));
+      document.querySelectorAll("main.canvas .view").forEach((v) => v.classList.toggle("active", v.id === "tab-" + tabName));
+      if (tabName === "vault") loadVaultTree();
+      if (tabName === "quiz") loadQuizStats();
+    }
+
+    document.querySelectorAll("nav.side-nav button").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
 
-    async function loadQuizStats() {
-      const res = await fetch("/api/stats");
-      const data = await res.json();
-      const bar = document.getElementById("quiz-stats-bar");
-      if (res.ok) {
-        bar.textContent = `Attempts: ${data.total_attempts} · Accuracy: ${data.accuracy_pct}% · Mastered: ${data.mastered_total} · Needs Review: ${data.needs_review_total}`;
-      }
-    }
+    document.querySelectorAll(".mod-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        const val = pill.dataset.topic;
+        if (activeTopic === val) {
+          activeTopic = null;
+          pill.classList.remove("active");
+        } else {
+          activeTopic = val;
+          document.querySelectorAll(".mod-pill").forEach((p) => p.classList.toggle("active", p === pill));
+        }
+        document.getElementById("quiz-topic").value = activeTopic || "";
+      });
+    });
 
     async function loadHealth() {
       const res = await fetch("/api/health");
       const data = await res.json();
       const pill = document.getElementById("health-pill");
-      pill.textContent = data.index_loaded ? `Index ready (${data.chunk_count} chunks)` : "Index missing — run prep index";
+      pill.textContent = data.index_loaded ? `${data.chunk_count} chunks` : "No index";
     }
 
+    async function loadQuizStats() {
+      const res = await fetch("/api/stats");
+      const data = await res.json();
+      if (res.ok) {
+        document.getElementById("nav-stats-pill").textContent = `${data.mastered_total}/${data.mastered_total + data.needs_review_total}`;
+        document.getElementById("quiz-stats-bar").textContent = `Attempts: ${data.total_attempts} · Accuracy: ${data.accuracy_pct}% · Mastered: ${data.mastered_total} · Needs Review: ${data.needs_review_total}`;
+      }
+    }
+
+    // Upload .md note
+    const uploadZone = document.getElementById("upload-zone");
+    const uploadInput = document.getElementById("upload-input");
+    const uploadStatus = document.getElementById("upload-status");
+
+    async function handleFileUpload(file) {
+      if (!file || !file.name.toLowerCase().endsWith(".md")) {
+        uploadStatus.textContent = "Only .md files supported.";
+        return;
+      }
+      const content = await file.text();
+      uploadStatus.textContent = `Uploading ${file.name}...`;
+      const res = await fetch("/api/vault/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filename: file.name, content }),
+      });
+      const data = await res.json();
+      uploadStatus.textContent = res.ok ? `Uploaded ${data.rel_path}. Click Index Content.` : (data.error?.message || "Upload failed");
+    }
+
+    uploadZone.addEventListener("click", () => uploadInput.click());
+    uploadInput.addEventListener("change", (e) => handleFileUpload(e.target.files[0]));
+    uploadZone.addEventListener("dragover", (e) => { e.preventDefault(); uploadZone.classList.add("dragover"); });
+    uploadZone.addEventListener("dragleave", () => uploadZone.classList.remove("dragover"));
+    uploadZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      uploadZone.classList.remove("dragover");
+      handleFileUpload(e.dataTransfer.files[0]);
+    });
+
+    // Index Content (POST /api/index/reindex)
     document.getElementById("reindex-btn").addEventListener("click", async () => {
       const btn = document.getElementById("reindex-btn");
       const pill = document.getElementById("health-pill");
       btn.disabled = true;
-      btn.textContent = "Re-indexing...";
+      btn.textContent = "Indexing...";
       try {
         const res = await fetch("/api/index/reindex", {
           method: "POST",
@@ -294,66 +615,79 @@
         });
         const data = await res.json();
         if (res.ok) {
-          pill.textContent = `Index ready (${data.total_chunks} chunks)`;
+          pill.textContent = `${data.total_chunks} chunks`;
           vaultLoaded = false;
           if (document.getElementById("tab-vault").classList.contains("active")) {
             await loadVaultTree();
           }
         } else {
-          pill.textContent = `Re-index error: ${data.error?.message || "Failed"}`;
+          pill.textContent = "Index error";
         }
       } finally {
         btn.disabled = false;
-        btn.textContent = "Re-index";
+        btn.textContent = "Index Content";
       }
     });
 
-    let chatHistory = [];
-
-    function appendThreadCard(html) {
-      const thread = document.getElementById("ask-thread");
-      const el = document.createElement("div");
-      el.className = "card";
-      el.innerHTML = html;
-      thread.appendChild(el);
-      return el;
-    }
-
+    // Clear Memory / Thread
     document.getElementById("clear-thread-btn").addEventListener("click", () => {
       chatHistory = [];
       document.getElementById("ask-thread").innerHTML = "";
+      document.getElementById("chat-hero").style.display = "block";
     });
 
-    document.getElementById("ask-btn").addEventListener("click", async () => {
-      const qInput = document.getElementById("ask-question");
-      const message = qInput.value.trim();
-      const topic = document.getElementById("ask-topic").value.trim() || null;
-      if (!message) return;
+    function appendMsgCard(cls, html) {
+      const thread = document.getElementById("ask-thread");
+      const el = document.createElement("div");
+      el.className = `msg-card ${cls}`;
+      el.innerHTML = html;
+      thread.appendChild(el);
+      const scroll = document.getElementById("chat-scroll");
+      scroll.scrollTop = scroll.scrollHeight;
+      return el;
+    }
 
-      appendThreadCard(`<div style="color:var(--amber);font-weight:700;font-size:0.82rem;">You</div><div style="margin-top:4px;">${esc(message)}</div>`);
-      qInput.value = "";
-      const pending = appendThreadCard("Searching notes and generating answer...");
+    async function sendChatMessage(overrideText) {
+      const qInput = document.getElementById("ask-question");
+      const message = (overrideText !== undefined ? overrideText : qInput.value).trim();
+      if (!message) return;
+      document.getElementById("chat-hero").style.display = "none";
+      if (overrideText === undefined) qInput.value = "";
+
+      appendMsgCard("user", `<div class="msg-role" style="color:var(--amber);">You</div><div>${esc(message)}</div>`);
+      const pending = appendMsgCard("assistant", `<div class="msg-role" style="color:var(--orange);">Prep Buddy</div><div>Searching notes and generating answer...</div>`);
 
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message, history: chatHistory, topic }),
+        body: JSON.stringify({ message, history: chatHistory, topic: activeTopic }),
       });
       const data = await res.json();
       if (!res.ok) {
-        pending.innerHTML = `<span class="badge err">${esc(data.error?.type || "Error")}</span> <p>${esc(data.error?.message || "Request failed")}</p>`;
+        pending.innerHTML = `<span class="badge err">${esc(data.error?.type || "Error")}</span><p>${esc(data.error?.message || "Request failed")}</p>`;
         return;
       }
       chatHistory = data.history || chatHistory;
       const badgeCls = data.status === "answered" ? "ok" : "warn";
       const cites = (data.citations || []).map((c) => `<span class="cite">${esc(c.doc_file)} · ${esc(c.heading)}</span>`).join("");
-      const previews = (data.chunks || []).map((ch) => `<details style="margin-top:8px;"><summary style="cursor:pointer;color:var(--muted);">${esc(ch.rel_path)} — ${esc(ch.heading)} (score ${ch.score})</summary><div style="margin-top:6px;">${renderMarkdown(ch.text)}</div></details>`).join("");
-      pending.innerHTML = `<div style="display:flex;align-items:center;gap:8px;"><strong style="color:var(--orange);font-size:0.82rem;">Prep Buddy</strong><span class="badge ${badgeCls}">${esc(data.status)}</span></div><div style="margin-top:10px;">${renderMarkdown(data.answer)}</div><div style="margin-top:10px;">${cites}</div>${previews}`;
+      const chunks = data.chunks || [];
+      const sourcesHtml = chunks.length
+        ? `<details style="margin-top:10px;"><summary style="cursor:pointer;color:var(--muted);font-size:0.84rem;">Sources (${chunks.length})</summary>${chunks.map((ch) => `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);"><div class="cite">${esc(ch.rel_path)} · ${esc(ch.heading)} (${ch.score})</div><div style="margin-top:6px;">${renderMarkdown(ch.text)}</div></div>`).join("")}</details>`
+        : "";
+      pending.innerHTML = `<div class="msg-role" style="color:var(--orange);">Prep Buddy <span class="badge ${badgeCls}">${esc(data.status)}</span></div><div>${renderMarkdown(data.answer)}</div><div style="margin-top:8px;">${cites}</div>${sourcesHtml}`;
+    }
+
+    document.getElementById("ask-btn").addEventListener("click", () => sendChatMessage());
+    document.getElementById("ask-question").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") sendChatMessage();
+    });
+    document.querySelectorAll(".starter-chips .chip").forEach((chip) => {
+      chip.addEventListener("click", () => sendChatMessage(chip.dataset.q));
     });
 
-    let activeQuiz = null;
+    // Quiz
     async function startQuizQuestion(mode) {
-      const topic = document.getElementById("quiz-topic").value.trim() || null;
+      const topic = document.getElementById("quiz-topic").value.trim() || activeTopic || null;
       const stage = document.getElementById("quiz-stage");
       stage.innerHTML = '<div class="card">Generating question...</div>';
       const res = await fetch("/api/quiz/question", {
@@ -371,7 +705,7 @@
         <div class="card">
           <div class="cite">${esc(data.rel_path)} · ${esc(data.heading)}</div>
           <h3 style="margin:10px 0;">${esc(data.question)}</h3>
-          <textarea id="quiz-answer" rows="4" placeholder="Type your answer..."></textarea>
+          <textarea id="quiz-answer" class="field" rows="4" placeholder="Type your answer..."></textarea>
           <div style="margin-top:10px;"><button id="quiz-eval-btn" class="primary">Submit Answer</button></div>
         </div>
         <div id="quiz-feedback"></div>
@@ -404,7 +738,7 @@
     document.getElementById("quiz-gen-btn").addEventListener("click", () => startQuizQuestion("random"));
     document.getElementById("quiz-review-btn").addEventListener("click", () => startQuizQuestion("review"));
 
-    let vaultLoaded = false;
+    // Vault Browser
     async function loadVaultTree() {
       if (vaultLoaded) return;
       const treeEl = document.getElementById("vault-tree");
@@ -439,6 +773,7 @@
     }
 
     loadHealth();
+    loadQuizStats();
   </script>
 </body>
 </html>

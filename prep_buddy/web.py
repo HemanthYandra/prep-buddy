@@ -252,6 +252,44 @@ class WebService:
         history = StudyHistoryStore.load(self.settings.history_path)
         return compute_module_stats(history)
 
+    def vault_upload(
+        self, filename: str, content: str, folder: str | None = None
+    ) -> dict[str, object]:
+        clean_name = Path(filename.strip()).name
+        if not filename.strip() or ".." in filename or "/" in filename or "\\" in filename:
+            raise WebServiceError(
+                HTTPStatus.BAD_REQUEST,
+                "ValidationError",
+                "Filename must be a plain .md filename without path separators.",
+            )
+        if not clean_name.lower().endswith(".md"):
+            raise WebServiceError(
+                HTTPStatus.BAD_REQUEST,
+                "ValidationError",
+                "Only Markdown (.md) files can be uploaded.",
+            )
+
+        docs_root = self.settings.docs_dir.resolve()
+        docs_root.mkdir(parents=True, exist_ok=True)
+        rel_dir = Path(folder.strip()) if folder and folder.strip() else Path(".")
+        if rel_dir.is_absolute() or ".." in rel_dir.parts:
+            raise WebServiceError(
+                HTTPStatus.BAD_REQUEST,
+                "ValidationError",
+                "Invalid target folder.",
+            )
+        target = (docs_root / rel_dir / clean_name).resolve()
+        if not target.is_relative_to(docs_root):
+            raise WebServiceError(
+                HTTPStatus.BAD_REQUEST,
+                "ValidationError",
+                "Target path escapes docs directory.",
+            )
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+        rel_path = target.relative_to(docs_root).as_posix()
+        return {"status": "ok", "doc_file": target.name, "rel_path": rel_path}
+
     def reindex(self, changed_only: bool = True) -> dict[str, object]:
         try:
             summary = index_vault(self.settings, changed_only=changed_only)
@@ -395,6 +433,17 @@ def dispatch_request(
                     message=str(data.get("message", "")),
                     history=hist,
                     topic=str(data["topic"]) if data.get("topic") else None,
+                )
+                return (
+                    HTTPStatus.OK,
+                    "application/json; charset=utf-8",
+                    json.dumps(res).encode("utf-8"),
+                )
+            if parsed.path == "/api/vault/upload":
+                res = service.vault_upload(
+                    filename=str(data.get("filename", "")),
+                    content=str(data.get("content", "")),
+                    folder=str(data["folder"]) if data.get("folder") else None,
                 )
                 return (
                     HTTPStatus.OK,

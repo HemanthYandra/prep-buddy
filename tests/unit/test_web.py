@@ -324,3 +324,53 @@ def test_web_stats_and_review_mode_persist_and_prioritize(tmp_path: Path) -> Non
     assert status == 200
     assert json.loads(body)["chunk_hash"] == "h_window"
 
+
+def test_web_vault_upload_and_split_pane_ui(tmp_path: Path) -> None:
+    settings = _build_test_settings(tmp_path)
+    service = WebService(settings)
+
+    status, html = _call(service, "GET", "/")
+    assert status == 200
+    for marker in (
+        "Index Content",
+        "Clear Memory",
+        "DSA Study Assistant",
+        "/api/vault/upload",
+        "Sources (",
+    ):
+        assert marker in html
+
+    # Valid upload into docs/Patterns/
+    status, body = _call(
+        service,
+        "POST",
+        "/api/vault/upload",
+        {
+            "filename": "Pattern - Binary Search.md",
+            "folder": "Patterns",
+            "content": "# Binary Search\n\n## Complexity\nO(log N) time.\n",
+        },
+    )
+    assert status == 200
+    res = json.loads(body)
+    assert res["status"] == "ok"
+    assert res["rel_path"] == "Patterns/Pattern - Binary Search.md"
+    assert (settings.docs_dir / "Patterns" / "Pattern - Binary Search.md").exists()
+
+    # Reject non-markdown and path traversal
+    status, _ = _call(
+        service,
+        "POST",
+        "/api/vault/upload",
+        {"filename": "notes.txt", "content": "hello"},
+    )
+    assert status == 400
+
+    status, _ = _call(
+        service,
+        "POST",
+        "/api/vault/upload",
+        {"filename": "../escape.md", "content": "evil"},
+    )
+    assert status == 400
+
