@@ -257,8 +257,46 @@ def test_live_generator_falls_back_to_gemini_2_5_flash_on_503(monkeypatch, tmp_p
         "gemini-3.5-flash-lite",
         "gemini-3.5-flash-lite",
         "gemini-3.5-flash-lite",
-        "gemini-2.5-flash",
+        "gemini-3.5-flash",
     ]
+
+
+def test_live_generator_falls_back_immediately_on_404_not_found(monkeypatch, tmp_path: Path) -> None:
+    gen = AnswerGenerator(_make_settings(tmp_path, fake=False))
+    mock_client = MagicMock()
+    sleeps: list[float] = []
+    monkeypatch.setattr("prep_buddy.generator.time.sleep", lambda s: sleeps.append(s))
+
+    fallback_resp = MagicMock()
+    fallback_resp.text = (
+        '{"status": "answered", "answer": "Fallback worked.", '
+        '"citations": [{"doc_file": "AG Pairs.md", "heading": "## Optimal"}]}'
+    )
+    mock_client.models.generate_content.side_effect = [
+        RuntimeError("404 NOT_FOUND: model not found"),
+        fallback_resp,
+    ]
+    gen._client = mock_client
+
+    hits = [
+        SearchHit(
+            chunk=DocChunk(
+                doc_file="AG Pairs.md",
+                heading="## Optimal",
+                text="Carry forward countG.",
+                content_hash="h1",
+            ),
+            score=0.9,
+        )
+    ]
+
+    resp = gen.generate("How does AG Pairs work?", hits)
+
+    assert resp.status == "answered"
+    assert sleeps == []
+    assert [
+        call.kwargs["model"] for call in mock_client.models.generate_content.call_args_list
+    ] == ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
 
 
 def test_live_generator_normalizes_log_big_o_notation(tmp_path: Path) -> None:

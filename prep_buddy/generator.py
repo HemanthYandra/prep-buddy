@@ -12,7 +12,7 @@ from prep_buddy.search import SearchHit
 
 _MAX_RETRIES = 3
 _BACKOFF_BASE_SECONDS = 2
-_FALLBACK_GEN_MODEL = "gemini-2.5-flash"
+_FALLBACK_GEN_MODEL = "gemini-3.5-flash"
 _NOT_FOUND_ANSWER = "The provided docs do not contain information about this topic."
 
 _INJECTION_LINE_RE = re.compile(
@@ -122,15 +122,18 @@ class AnswerGenerator:
         return self._client
 
     @staticmethod
-    def _is_503_error(exc: Exception) -> bool:
-        if getattr(exc, "code", None) == 503:
+    def _is_fallback_eligible_error(exc: Exception) -> bool:
+        if getattr(exc, "code", None) in {404, 429, 503}:
             return True
         msg = str(exc).upper()
-        return "503" in msg or "UNAVAILABLE" in msg
+        return any(
+            tok in msg
+            for tok in ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED", "404", "NOT_FOUND")
+        )
 
     def _generate_with_retry(self, client, prompt: str, config):
         """Call generate_content with exponential backoff (2s, 4s, 8s) on 503/429 errors,
-        falling back to _FALLBACK_GEN_MODEL if primary remains 503 UNAVAILABLE."""
+        falling back to _FALLBACK_GEN_MODEL on 503/429/404 model-unavailable errors."""
         for attempt in range(_MAX_RETRIES + 1):
             try:
                 return client.models.generate_content(
@@ -142,7 +145,10 @@ class AnswerGenerator:
                 if _is_transient_error(exc) and attempt < _MAX_RETRIES:
                     time.sleep(_BACKOFF_BASE_SECONDS * (2**attempt))
                     continue
-                if self._is_503_error(exc) and self.settings.gen_model != _FALLBACK_GEN_MODEL:
+                if (
+                    self._is_fallback_eligible_error(exc)
+                    and self.settings.gen_model != _FALLBACK_GEN_MODEL
+                ):
                     return client.models.generate_content(
                         model=_FALLBACK_GEN_MODEL,
                         contents=prompt,

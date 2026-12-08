@@ -163,4 +163,57 @@ def test_ask_and_eval_pass_is_query_true(monkeypatch, tmp_path: Path) -> None:
     assert calls == [True, True]
 
 
+def test_prep_quiz_interactive_and_error_cases(monkeypatch, tmp_path: Path) -> None:
+    docs_dir = tmp_path / "docs"
+    strings_dir = docs_dir / "01. Intermediate Module" / "04. Strings"
+    strings_dir.mkdir(parents=True)
+    (strings_dir / "Concept - Strings & Immutability.md").write_text(
+        "# Strings\n\n## String Immutability\n"
+        "Java String objects are immutable; use StringBuilder or char[] inside loops.\n",
+        encoding="utf-8",
+    )
+    index_path = tmp_path / "index.json"
+    cache_path = tmp_path / "embed_cache.json"
+
+    monkeypatch.setenv("PREP_BUDDY_FAKE", "1")
+    monkeypatch.setenv("PREP_BUDDY_DOCS_DIR", str(docs_dir))
+    monkeypatch.setenv("PREP_BUDDY_INDEX_PATH", str(index_path))
+    monkeypatch.setenv("PREP_BUDDY_CACHE_PATH", str(cache_path))
+
+    # 1. Missing index -> non-zero exit
+    res_missing = runner.invoke(app, ["quiz"])
+    assert res_missing.exit_code == 1
+    assert "prep index" in res_missing.output.lower()
+
+    # 2. Invalid --questions -> non-zero exit
+    assert runner.invoke(app, ["index"]).exit_code == 0
+    res_bad_q = runner.invoke(app, ["quiz", "--questions", "0"])
+    assert res_bad_q.exit_code == 1
+
+    # 3. Zero-match --topic -> non-zero exit
+    res_no_topic = runner.invoke(app, ["quiz", "--topic", "NonExistent"])
+    assert res_no_topic.exit_code == 1
+
+    # 4. Grounded interactive answer -> exit 0 with verdict + citation
+    res_ok = runner.invoke(
+        app,
+        ["quiz", "--topic", "04. Strings", "--questions", "1", "--seed", "42"],
+        input="Java String objects are immutable so use StringBuilder or char[] inside loops.\n",
+    )
+    assert res_ok.exit_code == 0, res_ok.output
+    assert "Correct" in res_ok.output
+    assert "Concept - Strings & Immutability.md" in res_ok.output
+    assert "## String Immutability" in res_ok.output
+
+    # 5. Early quit -> exit 0 without grading 'quit'
+    res_quit = runner.invoke(
+        app,
+        ["quiz", "--questions", "2", "--seed", "42"],
+        input="quit\n",
+    )
+    assert res_quit.exit_code == 0, res_quit.output
+    assert "Verdict:" not in res_quit.output
+
+
+
 

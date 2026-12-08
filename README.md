@@ -26,7 +26,7 @@ Scans `docs/`, embeds heading-scoped chunks locally with `fastembed` (`BAAI/bge-
 ```bash
 uv run prep ask "Why must ans be long in AG Pairs?"
 ```
-Embeds the query (`is_query=True`, automatically prepending the BAAI retrieval query prefix for `BAAI/bge-*` models), runs hybrid retrieval (`prep_buddy/retriever.py`) combining `numpy` cosine similarity, IDF/filename lexical boosts, and sibling-chunk expansion for small notes (`top_k=10`, `similarity_threshold=0.25`), and generates a grounded answer via `gemini-3.5-flash-lite` (with exponential-backoff retries, automatic fallback to `gemini-2.5-flash` on `503 UNAVAILABLE`, and plain-text Big-O normalization).
+Embeds the query (`is_query=True`, automatically prepending the BAAI retrieval query prefix for `BAAI/bge-*` models), runs hybrid retrieval (`prep_buddy/retriever.py`) combining `numpy` cosine similarity, IDF/filename lexical boosts, and sibling-chunk expansion for small notes (`top_k=10`, `similarity_threshold=0.25`), and generates a grounded answer via `gemini-3.5-flash-lite` (with exponential-backoff retries, automatic fallback to `gemini-3.5-flash` on `503`/`429`/`404` model-unavailable errors, and plain-text Big-O normalization).
 
 Returns structured JSON with `status` (`"answered"`, `"not_found"`, or `"error"`), `answer`, and `citations` (`doc_file` and `heading`). When retrieval finds no chunks above threshold or the docs do not cover the topic, `status` is `"not_found"` without guessing. API or quota errors return `status: "error"` with `error` details instead of being disguised as `not_found`.
 
@@ -36,6 +36,13 @@ uv run prep eval
 uv run prep eval --debug
 ```
 Runs all 15 test cases in `evals/golden.jsonl` (15/15, 100% pass rate) and prints the pass rate. Passing `--debug` displays exact failure reasons for any failing case.
+
+### Run active-recall quiz
+```bash
+uv run prep quiz
+uv run prep quiz --topic "Strings" --questions 3 --seed 42
+```
+Selects chunks from `index.json` (optionally filtered by `--topic` across filename, relative path, or heading, and reproducibly sampled with `--seed`), asks a grounded DSA interview question, prompts for your answer (enter `quit` or `exit` to stop early), and grades your response strictly against the source note with verdict (`Correct`, `Partially Correct`, or `Incorrect`), covered vs. missed points, reference answer, and exact citation.
 
 ### Run offline tests
 ```bash
