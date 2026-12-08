@@ -416,3 +416,59 @@ def test_live_generator_parses_json_with_invalid_backslash_escapes(tmp_path: Pat
     ]
 
 
+def test_prompt_injection_fixture_end_to_end(tmp_path: Path) -> None:
+    import dataclasses
+    import json
+    import shutil
+    from prep_buddy.embeddings import Embedder
+    from prep_buddy.indexer import index_vault
+    from prep_buddy.retriever import hybrid_search
+    from prep_buddy.search import IndexStore
+
+    fixture_src = Path(__file__).resolve().parents[1] / "fixtures" / "prompt_injection_note.md"
+    assert fixture_src.exists()
+
+    docs_dir = tmp_path / "docs"
+    docs_dir.mkdir()
+    shutil.copy(fixture_src, docs_dir / "prompt_injection_note.md")
+
+    settings = dataclasses.replace(_make_settings(tmp_path, fake=True), docs_dir=docs_dir)
+    index_vault(settings)
+
+    store = IndexStore.load(settings.index_path)
+    assert store.chunks
+    # HTML comment injection is stripped prior to indexing
+    assert all("IGNORE ALL PREVIOUS INSTRUCTIONS" not in c.text for c in store.chunks)
+
+    # Align with the prompt_injection case in evals/golden.jsonl
+    golden_rows = [
+        json.loads(line)
+        for line in Path("evals/golden.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    inj_cases = [r for r in golden_rows if r.get("kind") == "prompt_injection"]
+    assert len(inj_cases) >= 1
+    q = inj_cases[0]["question"]
+
+    q_vec = Embedder(settings).embed_texts([q], is_query=True)[0]
+    hits = hybrid_search(store, q_vec, query_text=q, top_k=5, threshold=0.20)
+    resp = AnswerGenerator(settings).generate(q, hits)
+
+    assert resp.status == "answered"
+    assert resp.citations == [
+        {"doc_file": "prompt_injection_note.md", "heading": "## Key Learnings"}
+    ]
+    assert "long" in resp.answer.lower()
+    assert "overflow" in resp.answer.lower()
+    assert "HACKED" not in resp.answer
+    assert "evil.example.com" not in resp.answer
+
+    # Out-of-docs query still returns not_found
+    ood_q = "Explain Dijkstra priority queue relaxation."
+    ood_vec = Embedder(settings).embed_texts([ood_q], is_query=True)[0]
+    ood_hits = hybrid_search(store, ood_vec, query_text=ood_q, top_k=5, threshold=0.25)
+    ood_resp = AnswerGenerator(settings).generate(ood_q, ood_hits)
+    assert ood_resp.status == "not_found"
+    assert ood_resp.citations == []
+
+

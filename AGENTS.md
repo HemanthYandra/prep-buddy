@@ -12,7 +12,7 @@ Spec-driven: read `.specify/memory/constitution.md` and `specs/001-dsa-qa-cli/` 
 - **Embeddings (`prep_buddy/embeddings.py`):** Local `fastembed` (`BAAI/bge-small-en-v1.5` by default, with `is_query=True` BAAI query prefixing) or `gemini-embedding-001` when `PREP_BUDDY_EMBED_PROVIDER=gemini`, cached by `<provider>:<model>:<hash>` in `embed_cache.json`.
 - **Hybrid Retrieval (`prep_buddy/retriever.py`):** Cosine similarity in `numpy` + IDF/filename lexical boosts + sibling-chunk expansion for small notes (`top_k=10`, `similarity_threshold=0.25`).
 - **Generation (`prep_buddy/generator.py`):** `gemini-3.5-flash-lite` with exponential-backoff retries, automatic fallback to `gemini-3.5-flash` on `503`/`429`/`404`, and plain-text Big-O normalization.
-- **Golden Eval (`evals/golden.jsonl`):** 15/15 (100%) pass rate via `uv run prep eval`.
+- **Golden Eval (`evals/golden.jsonl`):** 16/16 (100%) pass rate via `uv run prep eval`.
 
 ## House Rules
 - Never read, print, or edit `.env`. Setting names are documented in `.env.example`.

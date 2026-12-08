@@ -36,7 +36,7 @@ Returns structured JSON with `status` (`"answered"`, `"not_found"`, or `"error"`
 uv run prep eval
 uv run prep eval --debug
 ```
-Runs all 15 test cases in `evals/golden.jsonl` (15/15, 100% pass rate) and prints the pass rate. Passing `--debug` displays exact failure reasons for any failing case.
+Runs all 16 test cases in `evals/golden.jsonl` (16/16, 100% pass rate — 12 basic, 3 out-of-docs, and 1 prompt-injection case) and prints the pass rate. Passing `--debug` displays exact failure reasons for any failing case.
 
 ### Run active-recall quiz & weak-topic review
 ```bash
@@ -58,7 +58,10 @@ Starts an interactive multi-turn Q&A session that carries recent turn context in
 ```bash
 uv run prep web --host 127.0.0.1 --port 8000 --open
 ```
-Starts a local web server serving a matte-black / warm-amber dark-mode UI with three tabs: **Ask** (multi-turn grounded Q&A thread + **Clear Thread** + citations + chunk previews), **Quiz** (topic-filtered active-recall practice), and **Vault Browser** (browse the nested `docs/` folder hierarchy and inspect note sections), plus a header **Re-index** button.
+Starts a local web server serving a Claude-inspired split-pane workspace with Dark/Light mode (`☀`/`☾`):
+- **Knowledge Base & Workspace:** Drag-and-drop `.md` upload (`POST /api/vault/upload`), **Index Content** (`POST /api/index/reindex`), **Clear Memory**, **Quiz & Weak Spots** (active recall + mastery stats), and **Vault Browser**.
+- **Claude-Style Chat (`+ New chat` below Workspace):** Centered time-aware greeting on empty chats, two-row auto-expanding `<textarea>` composer (`Enter` sends, `Shift+Enter` newline), inline `/` slash commands (`/quiz`, `/dryrun`, `/intuition`, `/scope`), `+` searchable vault note picker, **Pinned** & **Recent** saved chats (`#chat-search`, floating `•••` menu for Pin/Rename/Delete), and message hover actions (`Copy`, `Edit`, `Regenerate`).
+- **Vault Browser:** Collapsible Obsidian-style folder tree with live search (`/` or `⌘K`, `Esc` to clear), KaTeX math & table rendering, milestone `<h2>` section jump pills (`Pattern Recognition`, `Brute Force`, `Better`, `Optimal`, `Edge Cases`), and **Ask about this note** (opens a note-scoped chat with `Scoped to: <Title> ×` and quick-study chips including interactive **Quiz me on edge cases**).
 
 ### Run offline tests
 ```bash
@@ -71,3 +74,15 @@ Runs the full `pytest` suite offline using deterministic fake embeddings and gen
 - **DEPRECATED filtering:** Markdown files marked `DEPRECATED` (in frontmatter or header lines) are skipped during `prep index`.
 - **Prompt-injection resilience:** HTML comments (`<!-- ... -->`) are stripped before indexing, `<doc_chunk>` delimiters are escaped, and retrieved chunks are passed to the model strictly as untrusted data.
 - **Strict JSON & citations:** Every `"answered"` response cites the exact `doc_file` and section `heading` from `docs/` and never fabricates answers when topics are absent.
+
+## 2-Minute Demo Walkthrough
+
+1. **0:00–0:30 — Indexing & Offline Tests:**
+   - Run `PREP_BUDDY_FAKE=1 uv run pytest -q` to show the full offline test suite passing without API quota.
+   - Show incremental indexing with `uv run prep index --changed` (`added` / `modified` / `removed` / `unchanged` counts).
+2. **0:30–1:15 — Grounded Q&A, Citations & Guardrails:**
+   - Run `uv run prep ask "How do you find Equilibrium Index in O(N) time and O(1) space?"` to show exact `doc_file` + `heading` citations.
+   - Run `uv run prep eval --debug` to show the 16-case golden eval (12 basic, 3 out-of-docs `not_found`, 1 `prompt_injection` refusal/grounding check).
+3. **1:15–2:00 — Vault Browser & Claude-Style Chat UX:**
+   - Launch `uv run prep web --open`, open a multi-approach note in **Vault Browser** (e.g., `Length of the Longest Palindromic Substring`), and jump between **Brute Force** / **Optimal** via section jump pills with KaTeX math.
+   - Click **Ask about this note** to launch a note-scoped chat (`Scoped to: ... ×`), trigger **Quiz me on edge cases** (interactive recall without spoiling answers), and showcase `/` slash commands + **Pinned** / **Recent** chats.
