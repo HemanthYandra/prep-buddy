@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import asdict, dataclass, field
+from pathlib import Path
 
 from prep_buddy.config import Settings
 from prep_buddy.embeddings import Embedder
@@ -13,7 +14,10 @@ from prep_buddy.retriever import hybrid_search
 from prep_buddy.search import IndexStore
 
 _FOLLOWUP_RE = re.compile(
-    r"\b(it|its|that|this|they|them|their|those|these|former|latter|above|same|more|why|how)\b",
+    r"\b(it|its|that|this|they|them|their|those|these|former|latter|above|same|more|why|how|"
+    r"java\s+code|the\s+code|optimal\s+(?:algorithm|approach|solution)|brute\s*force|"
+    r"dry\s*run|edge\s*cases?|time\s+complexity|space\s+complexity|intuition|pseudocode|"
+    r"give\s+me\s+the|show\s+me\s+the)\b",
     re.IGNORECASE,
 )
 
@@ -72,7 +76,7 @@ def build_retrieval_query(
     history: list[ChatTurn],
     max_user_turns: int = 2,
 ) -> str:
-    """Augment follow-up queries with recent user turn context when pronouns/short follow-ups appear."""
+    """Augment follow-up queries with recent user turn context and cited note titles."""
     cleaned = message.strip()
     if not history or not cleaned:
         return cleaned
@@ -82,12 +86,24 @@ def build_retrieval_query(
         return cleaned
 
     is_short = len(cleaned.split()) <= 3
-    has_pronoun = bool(_FOLLOWUP_RE.search(cleaned))
-    if not (is_short or has_pronoun):
+    has_followup_cue = bool(_FOLLOWUP_RE.search(cleaned))
+    if not (is_short or has_followup_cue):
         return cleaned
 
+    cited_stems: list[str] = []
+    for turn in reversed(history):
+        if turn.role == "assistant" and turn.citations:
+            for c in turn.citations[:2]:
+                doc = c.get("doc_file", "")
+                if doc:
+                    stem = Path(doc).stem
+                    if stem not in cited_stems:
+                        cited_stems.append(stem)
+            break
+
     recent_context = " ".join(user_turns[-max_user_turns:])
-    return f"{recent_context} {cleaned}"
+    anchor = " ".join(cited_stems)
+    return " ".join(part for part in (anchor, recent_context, cleaned) if part)
 
 
 class ChatEngine:

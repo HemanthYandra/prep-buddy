@@ -78,6 +78,15 @@ def test_chat_engine_resolves_followup_and_handles_not_found(tmp_path: Path) -> 
     assert r2.citations[0]["doc_file"] == "Max Sum Contiguous Subarray.md"
     assert len(r2.history) == 4
 
+    # Turn 2b follow-up without pronouns ("java code" / "optimal algorithm")
+    r2b = engine.reply("can you please give me the java code?", history=r1.history)
+    assert r2b.status == "answered"
+    assert r2b.citations[0]["doc_file"] == "Max Sum Contiguous Subarray.md"
+
+    r2c = engine.reply("Could you please give me the optimal algorithm?", history=r1.history)
+    assert r2c.status == "answered"
+    assert r2c.citations[0]["doc_file"] == "Max Sum Contiguous Subarray.md"
+
     # Turn 3 completely absent topic -> not_found
     r3 = engine.reply("Explain Dijkstra priority queue relaxation.", history=r2.history)
     assert r3.status == "not_found"

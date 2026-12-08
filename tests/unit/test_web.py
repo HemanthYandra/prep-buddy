@@ -337,6 +337,11 @@ def test_web_vault_upload_and_split_pane_ui(tmp_path: Path) -> None:
         "DSA Study Assistant",
         "/api/vault/upload",
         "Sources (",
+        "New chat",
+        "localStorage",
+        "#141413",
+        "#d97757",
+        "780px",
     ):
         assert marker in html
 
