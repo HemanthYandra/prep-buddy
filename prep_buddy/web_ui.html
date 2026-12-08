@@ -40,14 +40,14 @@
       --code-cmt: #78746a;
     }
     * { box-sizing: border-box; }
-    html, body { height: 100%; margin: 0; }
+    html, body { height: 100%; margin: 0; overflow: hidden; }
     body {
       font-family: var(--sans);
       background: var(--bg);
       color: var(--text);
       line-height: 1.6;
       display: flex;
-      overflow: hidden;
+      height: 100vh;
     }
 
     /* Left Sidebar (260px) */
@@ -268,15 +268,18 @@
       flex: 1;
       display: flex;
       flex-direction: column;
+      min-height: 0;
+      min-width: 0;
       height: 100%;
-      overflow: hidden;
+      overflow: visible;
       position: relative;
     }
-    .view { display: none; flex: 1; flex-direction: column; height: 100%; overflow: hidden; }
+    .view { display: none; flex: 1; flex-direction: column; min-height: 0; min-width: 0; height: 100%; overflow: visible; }
     .view.active { display: flex; }
 
     .chat-scroll {
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
       padding: 28px 24px 115px;
       max-width: 780px;
@@ -375,6 +378,7 @@
 
     .panel-scroll {
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
       padding: 24px 28px 48px;
       max-width: 960px;
@@ -445,8 +449,8 @@
       color: var(--text);
     }
     .md-h1 { font-size: 1.32rem; margin-top: 4px; }
-    .md-h2 { font-size: 1.1rem; color: var(--accent); border-bottom: 1px solid var(--border); padding-bottom: 4px; margin-top: 20px; }
-    .md-h3 { font-size: 0.98rem; color: var(--amber); margin-top: 14px; }
+    .md-h2 { font-size: 1.1rem; color: var(--accent); border-bottom: 1px solid var(--border); padding-bottom: 4px; margin-top: 20px; scroll-margin-top: 12px; }
+    .md-h3 { font-size: 0.98rem; color: var(--amber); margin-top: 14px; scroll-margin-top: 12px; }
     .md-h4, .md-h5, .md-h6 { font-size: 0.9rem; color: var(--muted); }
     .md-table-wrap { overflow-x: auto; margin: 10px 0; }
     table.md-table {
@@ -468,10 +472,10 @@
     }
     .vault-search-wrap {
       position: sticky;
-      top: -16px;
+      top: 0;
       background: var(--surface);
-      margin: -16px -16px 8px;
-      padding: 12px 16px 10px;
+      margin: 0 -18px 8px;
+      padding: 14px 18px 10px;
       border-bottom: 1px solid var(--border);
       z-index: 2;
     }
@@ -506,20 +510,52 @@
       background: rgba(217, 119, 87, 0.25);
     }
 
-    .vault-grid { display: grid; grid-template-columns: 290px 1fr; gap: 16px; align-items: start; }
-    @media (max-width: 840px) {
-      body { flex-direction: column; overflow: auto; }
-      aside.sidebar { width: 100%; min-width: 0; position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
-      .vault-grid { grid-template-columns: 1fr; }
-      .vault-list { position: static; height: auto; max-height: 50vh; }
+    #tab-vault .panel-scroll {
+      overflow: visible;
+      display: flex;
+      flex-direction: column;
+      padding: 18px 20px;
+      max-width: none;
+      width: 100%;
+      margin: 0;
+      height: 100%;
+      min-height: 0;
     }
+    .vault-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: 18px;
+      align-items: stretch;
+      min-height: 0;
+      height: 100%;
+      overflow: visible;
+    }
+    .vault-grid > * { min-width: 0; min-height: 0; }
     .vault-list {
-      position: sticky;
-      top: 0;
-      height: calc(100vh - 36px);
-      max-height: 100vh;
+      height: 100%;
+      min-height: 0;
       overflow-y: auto;
+      padding-top: 0;
+      margin-bottom: 0;
       flex-shrink: 0;
+    }
+    #vault-detail {
+      height: 100%;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 24px 28px;
+      margin-bottom: 0;
+    }
+    .vault-note-body { max-width: 900px; }
+    .vault-note-body pre, .vault-note-body .md-table-wrap { max-width: 100%; }
+    @media (max-width: 840px) {
+      html, body { height: auto; overflow: auto; }
+      body { flex-direction: column; }
+      main.canvas, .view, #tab-vault .panel-scroll { height: auto; overflow: visible; }
+      aside.sidebar { width: 100%; min-width: 0; position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+      .vault-grid { grid-template-columns: 1fr; height: auto; }
+      .vault-list, #vault-detail { position: static; height: auto; max-height: 55vh; }
     }
     .tree-node { margin: 1px 0; }
     .tree-children {
@@ -661,6 +697,32 @@
       cursor: pointer;
     }
     .scope-chips .chip:hover { border-color: var(--accent); color: var(--text); }
+    .vault-jump-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .vault-jump-pills[hidden] { display: none; }
+    .jump-pill {
+      padding: 3px 10px;
+      font-size: 0.75rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .jump-pill:hover { border-color: var(--accent); color: var(--text); }
+    .jump-pill.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(217, 119, 87, 0.14);
+      font-weight: 600;
+    }
     .note-btn:hover, .note-btn.selected {
       background: var(--surface-2);
       border-color: var(--accent);
@@ -769,7 +831,7 @@
     </section>
 
     <section id="tab-vault" class="view">
-      <div class="panel-scroll" style="max-width: 1080px;">
+      <div class="panel-scroll">
         <div class="vault-grid">
           <div class="card vault-list">
             <div class="vault-search-wrap">
@@ -1460,6 +1522,55 @@
       }
     }
 
+    function resetVaultOuterScroll() {
+      for (const el of [
+        document.documentElement,
+        document.body,
+        document.querySelector("main.canvas"),
+        document.getElementById("tab-vault"),
+        document.querySelector("#tab-vault .panel-scroll"),
+      ]) {
+        if (el) el.scrollTop = 0;
+      }
+      window.scrollTo(0, 0);
+    }
+
+    function buildVaultJumpPills() {
+      const detail = document.getElementById("vault-detail");
+      const pillsBar = document.getElementById("vault-jump-pills");
+      if (!detail || !pillsBar) return;
+      const milestoneRe = /^(pattern recognition|brute force|better|optimal|edge cases)$/i;
+      const headings = Array.from(detail.querySelectorAll("h2"))
+        .filter((h) => milestoneRe.test(String(h.textContent || "").trim()))
+        .slice(0, 5);
+      if (headings.length < 2) {
+        pillsBar.innerHTML = "";
+        pillsBar.hidden = true;
+        return;
+      }
+      pillsBar.hidden = false;
+      pillsBar.innerHTML = "";
+      headings.forEach((h, idx) => {
+        const label = String(h.textContent || "").trim();
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "jump-pill";
+        btn.textContent = label;
+        btn.dataset.idx = String(idx);
+        btn.addEventListener("click", () => {
+          pillsBar.querySelectorAll(".jump-pill").forEach((p) => p.classList.remove("active"));
+          btn.classList.add("active");
+          resetVaultOuterScroll();
+          const targetTop = Math.max(
+            0,
+            h.getBoundingClientRect().top - detail.getBoundingClientRect().top + detail.scrollTop - 16
+          );
+          detail.scrollTo({ top: targetTop, behavior: "smooth" });
+        });
+        pillsBar.appendChild(btn);
+      });
+    }
+
     function renderVaultTree() {
       const treeEl = document.getElementById("vault-tree");
       const countEl = document.getElementById("vault-match-count");
@@ -1490,16 +1601,39 @@
 
       const root = buildVaultTree(filtered);
       treeEl.innerHTML = renderTreeNode(root, 0, q);
+      const vaultListEl = treeEl.closest(".vault-list");
+      resetVaultOuterScroll();
+      if (vaultListEl) {
+        if (vaultListEl.scrollHeight <= vaultListEl.clientHeight) {
+          vaultListEl.scrollTop = 0;
+        } else {
+          vaultListEl.scrollTop = Math.min(
+            Math.max(0, vaultListEl.scrollTop),
+            Math.max(0, vaultListEl.scrollHeight - vaultListEl.clientHeight)
+          );
+        }
+      }
 
       treeEl.querySelectorAll(".folder-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
           const folderPath = btn.dataset.folder || "";
-          if (expandedFolders.has(folderPath)) {
+          const wasExpanded = expandedFolders.has(folderPath);
+          if (wasExpanded) {
             expandedFolders.delete(folderPath);
           } else {
             expandedFolders.add(folderPath);
           }
           renderVaultTree();
+          if (vaultListEl) {
+            if (wasExpanded || vaultListEl.scrollHeight <= vaultListEl.clientHeight) {
+              vaultListEl.scrollTop = 0;
+            } else {
+              vaultListEl.scrollTop = Math.min(
+                Math.max(0, vaultListEl.scrollTop),
+                Math.max(0, vaultListEl.scrollHeight - vaultListEl.clientHeight)
+              );
+            }
+          }
         });
       });
 
@@ -1515,7 +1649,8 @@
           const headerHtml = `<div class="vault-reader-bar">` +
             `<div class="cite">${esc(note.rel_path)}</div>` +
             `<button id="ask-about-note-btn" class="ask-note-btn" type="button">Ask about this note</button>` +
-            `</div>`;
+            `</div>` +
+            `<div id="vault-jump-pills" class="vault-jump-pills" hidden></div>`;
           if (note.raw_markdown) {
             detail.innerHTML = headerHtml +
               `<div class="vault-note-body">${renderMarkdown(note.raw_markdown)}</div>`;
@@ -1526,12 +1661,13 @@
                 return `<div style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px;"><h4 class="md-h3" style="margin:0 0 6px;">${esc(headingText)}</h4>${renderMarkdown(c.text)}</div>`;
               }).join("");
           }
+          buildVaultJumpPills();
           const askBtn = document.getElementById("ask-about-note-btn");
           if (askBtn) {
             askBtn.addEventListener("click", () => askAboutVaultNote(note));
           }
-          const scroller = document.querySelector("#tab-vault .panel-scroll");
-          if (scroller) scroller.scrollTop = 0;
+          const detailEl = document.getElementById("vault-detail");
+          if (detailEl) detailEl.scrollTop = 0;
         });
       });
     }
@@ -1565,6 +1701,8 @@
           vaultSearchEl.value = "";
           vaultSearchEl.focus();
         }
+        const vaultListEl = document.querySelector(".vault-list");
+        if (vaultListEl) vaultListEl.scrollTop = 0;
         renderVaultTree();
       });
     }

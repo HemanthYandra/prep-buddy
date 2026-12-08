@@ -541,3 +541,36 @@ def test_web_ask_about_note_action(tmp_path: Path) -> None:
     assert "?" in quiz_res["answer"]
     assert "WITHOUT revealing" not in quiz_res["answer"]
 
+
+def test_web_vault_section_jump_pills(tmp_path: Path) -> None:
+    settings = _build_test_settings(tmp_path)
+    service = WebService(settings)
+
+    status, html = _call(service, "GET", "/")
+    assert status == 200
+    for marker in (
+        'id="vault-jump-pills"',
+        "vault-jump-pills",
+        "jump-pill",
+        "buildVaultJumpPills",
+        "detail.scrollTo",
+        "scroll-margin-top",
+    ):
+        assert marker in html
+
+    fn_start = html.index("function buildVaultJumpPills(")
+    fn_end = html.index("function renderVaultTree(")
+    fn_body = html[fn_start:fn_end]
+    assert 'querySelectorAll("h2")' in fn_body
+    assert "brute force|better|optimal" in fn_body
+    assert ".slice(0, 5)" in fn_body
+    assert "headings.length < 2" in fn_body
+    assert "detail.scrollTo" in fn_body
+    assert "scrollIntoView" not in fn_body
+    assert "resetVaultOuterScroll()" in fn_body
+    assert '.classList.add("active")' in fn_body
+    assert "overflow-y: auto" in html
+    assert "min-height: 0" in html
+    assert "document.documentElement" in html
+    assert "vaultListEl.scrollHeight - vaultListEl.clientHeight" in html
+
