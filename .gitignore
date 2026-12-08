@@ -1,6 +1,7 @@
 .env
 index.json
 embed_cache.json
+study_history.json
 .venv/
 __pycache__/
 *.py[cod]

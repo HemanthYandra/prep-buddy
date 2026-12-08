@@ -204,9 +204,13 @@
 
     <section id="tab-quiz" class="panel">
       <div class="card">
+        <div class="row" style="align-items: center; justify-content: space-between; margin-bottom: 10px;">
+          <div id="quiz-stats-bar" class="pill">Mastery: loading...</div>
+        </div>
         <div class="row">
           <input id="quiz-topic" type="text" placeholder="Optional topic filter (e.g. Patterns, Strings)" style="flex: 1; min-width: 200px;" />
           <button id="quiz-gen-btn" class="primary">Generate Question</button>
+          <button id="quiz-review-btn" class="ghost" style="border-radius: 8px; padding: 10px 14px;">Review Weak Spots</button>
         </div>
       </div>
       <div id="quiz-stage"></div>
@@ -257,8 +261,18 @@
         btn.classList.add("active");
         document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
         if (btn.dataset.tab === "vault") loadVaultTree();
+        if (btn.dataset.tab === "quiz") loadQuizStats();
       });
     });
+
+    async function loadQuizStats() {
+      const res = await fetch("/api/stats");
+      const data = await res.json();
+      const bar = document.getElementById("quiz-stats-bar");
+      if (res.ok) {
+        bar.textContent = `Attempts: ${data.total_attempts} · Accuracy: ${data.accuracy_pct}% · Mastered: ${data.mastered_total} · Needs Review: ${data.needs_review_total}`;
+      }
+    }
 
     async function loadHealth() {
       const res = await fetch("/api/health");
@@ -338,14 +352,14 @@
     });
 
     let activeQuiz = null;
-    document.getElementById("quiz-gen-btn").addEventListener("click", async () => {
+    async function startQuizQuestion(mode) {
       const topic = document.getElementById("quiz-topic").value.trim() || null;
       const stage = document.getElementById("quiz-stage");
       stage.innerHTML = '<div class="card">Generating question...</div>';
       const res = await fetch("/api/quiz/question", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ topic }),
+        body: JSON.stringify({ topic, mode }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -383,8 +397,12 @@
             <div style="margin-top:10px;"><span class="cite">${esc(ev.doc_file)} · ${esc(ev.heading)}</span></div>
           </div>
         `;
+        loadQuizStats();
       });
-    });
+    }
+
+    document.getElementById("quiz-gen-btn").addEventListener("click", () => startQuizQuestion("random"));
+    document.getElementById("quiz-review-btn").addEventListener("click", () => startQuizQuestion("review"));
 
     let vaultLoaded = false;
     async function loadVaultTree() {

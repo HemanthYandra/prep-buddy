@@ -22,6 +22,7 @@ class Settings:
     cache_path: Path
     embed_provider: str = "fastembed"
     eval_path: Path = Path("evals/golden.jsonl")
+    history_path: Path = Path("study_history.json")
     top_k: int = 10
     similarity_threshold: float = 0.22
 
@@ -69,6 +70,7 @@ def load_settings(env_path: Path | None = None) -> Settings:
         index_path=Path(os.getenv("PREP_BUDDY_INDEX_PATH", "index.json")),
         cache_path=Path(os.getenv("PREP_BUDDY_CACHE_PATH", "embed_cache.json")),
         eval_path=Path(os.getenv("PREP_BUDDY_EVAL_PATH", "evals/golden.jsonl")),
+        history_path=Path(os.getenv("PREP_BUDDY_HISTORY_PATH", "study_history.json")),
         top_k=int(top_k_raw),
         similarity_threshold=float(threshold_raw),
     )

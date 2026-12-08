@@ -7,12 +7,20 @@ import webbrowser
 
 import typer
 from rich.console import Console
+from rich.table import Table
 
 from prep_buddy.chat import ChatSession
 from prep_buddy.config import Settings, load_settings
 from prep_buddy.embeddings import Embedder
 from prep_buddy.evaluator import load_golden_cases, run_evaluation
 from prep_buddy.generator import AnswerGenerator, AskResponse
+from prep_buddy.history import (
+    QuizAttempt,
+    StudyHistoryStore,
+    compute_module_stats,
+    prioritize_review_chunks,
+    utc_now_iso,
+)
 from prep_buddy.indexer import index_vault
 from prep_buddy.quiz import QuizEngine, filter_chunks_by_topic, select_quiz_chunks
 from prep_buddy.retriever import hybrid_search
@@ -116,6 +124,63 @@ def eval_cmd(debug: bool = typer.Option(False, "--debug", help="Show exact failu
                 console.print(f"  - {reason}")
 
 
+def _run_quiz_loop(selected, settings: Settings) -> None:
+    """Run an interactive quiz/review loop over `selected` chunks and persist attempts."""
+    engine = QuizEngine(settings)
+    history = StudyHistoryStore.load(settings.history_path)
+
+    for idx, chunk in enumerate(selected, start=1):
+        try:
+            with status_console.status(f"[cyan]Generating question {idx}/{len(selected)}...[/cyan]"):
+                quiz_q = engine.generate_question(chunk)
+        except Exception as exc:
+            console.print(f"[red]Quiz generation failed: {type(exc).__name__}: {exc}[/red]")
+            raise typer.Exit(code=1) from exc
+
+        console.print(f"\n[bold cyan]Question {idx}/{len(selected)}:[/bold cyan] {quiz_q.question}")
+        user_answer = typer.prompt(
+            "Your answer (or 'quit'/'exit' to stop)", default="", show_default=False
+        )
+        if user_answer.strip().lower() in {"quit", "exit"}:
+            console.print("[yellow]Quiz ended early.[/yellow]")
+            return
+
+        try:
+            with status_console.status("[cyan]Evaluating your answer...[/cyan]"):
+                ev = engine.evaluate_answer(quiz_q, user_answer)
+        except Exception as exc:
+            console.print(f"[red]Quiz evaluation failed: {type(exc).__name__}: {exc}[/red]")
+            raise typer.Exit(code=1) from exc
+
+        history.record(
+            QuizAttempt(
+                doc_file=chunk.doc_file,
+                rel_path=chunk.rel_path or chunk.doc_file,
+                heading=chunk.heading,
+                content_hash=chunk.content_hash,
+                verdict=ev.verdict,
+                missed_points=ev.missed_points,
+                timestamp=utc_now_iso(),
+            )
+        )
+        history.save(settings.history_path)
+
+        verdict_color = (
+            "green"
+            if ev.verdict == "Correct"
+            else ("yellow" if ev.verdict == "Partially Correct" else "red")
+        )
+        console.print(f"[{verdict_color}]Verdict: {ev.verdict}[/{verdict_color}]")
+        console.print(
+            f"[green]Covered:[/green] {', '.join(ev.covered_points) if ev.covered_points else 'None'}"
+        )
+        console.print(
+            f"[red]Missed:[/red] {', '.join(ev.missed_points) if ev.missed_points else 'None'}"
+        )
+        console.print(f"[bold]Reference Answer:[/bold] {ev.reference_answer}")
+        console.print(f"[dim]Citation: {ev.doc_file} ({ev.heading})[/dim]")
+
+
 @app.command("quiz")
 def quiz_cmd(
     topic: str | None = typer.Option(
@@ -145,45 +210,76 @@ def quiz_cmd(
         raise typer.Exit(code=1)
 
     selected = select_quiz_chunks(filtered, questions=questions, seed=seed)
-    engine = QuizEngine(settings)
+    _run_quiz_loop(selected, settings)
 
-    for idx, chunk in enumerate(selected, start=1):
-        try:
-            with status_console.status(f"[cyan]Generating question {idx}/{len(selected)}...[/cyan]"):
-                quiz_q = engine.generate_question(chunk)
-        except Exception as exc:
-            console.print(f"[red]Quiz generation failed: {type(exc).__name__}: {exc}[/red]")
-            raise typer.Exit(code=1) from exc
 
-        console.print(f"\n[bold cyan]Question {idx}/{len(selected)}:[/bold cyan] {quiz_q.question}")
-        user_answer = typer.prompt(
-            "Your answer (or 'quit'/'exit' to stop)", default="", show_default=False
-        )
-        if user_answer.strip().lower() in {"quit", "exit"}:
-            console.print("[yellow]Quiz ended early.[/yellow]")
-            return
+@app.command("review")
+def review_cmd(
+    topic: str | None = typer.Option(
+        None, "--topic", help="Filter chunks by topic (filename, path, or heading)."
+    ),
+    questions: int = typer.Option(1, "--questions", help="Number of review questions to ask."),
+    all_chunks: bool = typer.Option(
+        False, "--all", help="Include recently Correct chunks in review."
+    ),
+) -> None:
+    """Review weak and unpracticed chunks prioritized from study_history.json."""
+    if questions < 1:
+        console.print("[red]Invalid --questions value: must be at least 1.[/red]")
+        raise typer.Exit(code=1)
 
-        try:
-            with status_console.status("[cyan]Evaluating your answer...[/cyan]"):
-                ev = engine.evaluate_answer(quiz_q, user_answer)
-        except Exception as exc:
-            console.print(f"[red]Quiz evaluation failed: {type(exc).__name__}: {exc}[/red]")
-            raise typer.Exit(code=1) from exc
+    settings = load_settings()
+    try:
+        store = IndexStore.load(settings.index_path)
+    except Exception as exc:
+        console.print(f"[red]Review failed: {type(exc).__name__}: {exc}[/red]")
+        raise typer.Exit(code=1) from exc
 
-        verdict_color = (
-            "green"
-            if ev.verdict == "Correct"
-            else ("yellow" if ev.verdict == "Partially Correct" else "red")
+    filtered = filter_chunks_by_topic(store.chunks, topic)
+    if not filtered:
+        label = f" matching topic '{topic}'" if topic else ""
+        console.print(f"[red]No indexed chunks found{label}.[/red]")
+        raise typer.Exit(code=1)
+
+    history = StudyHistoryStore.load(settings.history_path)
+    prioritized = prioritize_review_chunks(filtered, history, include_all=all_chunks)
+    if not prioritized:
+        console.print("[green]All matching chunks are mastered! Pass --all to review anyway.[/green]")
+        return
+
+    _run_quiz_loop(prioritized[:questions], settings)
+
+
+@app.command("stats")
+def stats_cmd() -> None:
+    """Display quiz attempt accuracy and per-module mastery statistics."""
+    settings = load_settings()
+    history = StudyHistoryStore.load(settings.history_path)
+    summary = compute_module_stats(history)
+
+    console.print(
+        f"[bold]Attempts:[/bold] {summary['total_attempts']} | "
+        f"[bold]Accuracy:[/bold] {summary['accuracy_pct']:.1f}% | "
+        f"[green]Mastered:[/green] {summary['mastered_total']} | "
+        f"[yellow]Needs Review:[/yellow] {summary['needs_review_total']}"
+    )
+
+    table = Table(title="Study Stats by Vault Module")
+    table.add_column("Module", style="cyan")
+    table.add_column("Attempts", justify="right")
+    table.add_column("Accuracy", justify="right")
+    table.add_column("Mastered", justify="right", style="green")
+    table.add_column("Needs Review", justify="right", style="yellow")
+
+    for row in summary["modules"]:
+        table.add_row(
+            str(row["module"]),
+            str(row["attempts"]),
+            f"{row['accuracy_pct']:.1f}%",
+            str(row["mastered"]),
+            str(row["needs_review"]),
         )
-        console.print(f"[{verdict_color}]Verdict: {ev.verdict}[/{verdict_color}]")
-        console.print(
-            f"[green]Covered:[/green] {', '.join(ev.covered_points) if ev.covered_points else 'None'}"
-        )
-        console.print(
-            f"[red]Missed:[/red] {', '.join(ev.missed_points) if ev.missed_points else 'None'}"
-        )
-        console.print(f"[bold]Reference Answer:[/bold] {ev.reference_answer}")
-        console.print(f"[dim]Citation: {ev.doc_file} ({ev.heading})[/dim]")
+    console.print(table)
 
 
 @app.command("web")

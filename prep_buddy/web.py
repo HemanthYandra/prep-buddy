@@ -12,6 +12,13 @@ from prep_buddy.chat import ChatEngine, ChatTurn
 from prep_buddy.config import Settings
 from prep_buddy.embeddings import Embedder
 from prep_buddy.generator import AnswerGenerator
+from prep_buddy.history import (
+    QuizAttempt,
+    StudyHistoryStore,
+    compute_module_stats,
+    prioritize_review_chunks,
+    utc_now_iso,
+)
 from prep_buddy.indexer import index_vault
 from prep_buddy.quiz import QuizEngine, QuizQuestion, filter_chunks_by_topic, select_quiz_chunks
 from prep_buddy.retriever import hybrid_search
@@ -162,7 +169,13 @@ class WebService:
             "chunks": chunk_previews,
         }
 
-    def quiz_question(self, topic: str | None = None, seed: int | None = None) -> dict[str, object]:
+    def quiz_question(
+        self,
+        topic: str | None = None,
+        seed: int | None = None,
+        mode: str = "random",
+        include_all: bool = False,
+    ) -> dict[str, object]:
         store = self._load_store()
         filtered = filter_chunks_by_topic(store.chunks, topic)
         if not filtered:
@@ -171,7 +184,18 @@ class WebService:
                 "TopicNotFound",
                 f"No indexed chunks found matching topic '{topic}'.",
             )
-        chunk = select_quiz_chunks(filtered, questions=1, seed=seed)[0]
+        if mode == "review":
+            history = StudyHistoryStore.load(self.settings.history_path)
+            prioritized = prioritize_review_chunks(filtered, history, include_all=include_all)
+            if not prioritized:
+                raise WebServiceError(
+                    HTTPStatus.NOT_FOUND,
+                    "AllMastered",
+                    "All matching chunks are already mastered.",
+                )
+            chunk = prioritized[0]
+        else:
+            chunk = select_quiz_chunks(filtered, questions=1, seed=seed)[0]
         try:
             q = QuizEngine(self.settings).generate_question(chunk)
         except Exception as exc:
@@ -199,6 +223,21 @@ class WebService:
             )
         except Exception as exc:
             raise WebServiceError(HTTPStatus.BAD_GATEWAY, type(exc).__name__, str(exc)) from exc
+
+        history = StudyHistoryStore.load(self.settings.history_path)
+        history.record(
+            QuizAttempt(
+                doc_file=chunk.doc_file,
+                rel_path=chunk.rel_path or chunk.doc_file,
+                heading=chunk.heading,
+                content_hash=chunk.content_hash,
+                verdict=ev.verdict,
+                missed_points=ev.missed_points,
+                timestamp=utc_now_iso(),
+            )
+        )
+        history.save(self.settings.history_path)
+
         return {
             "verdict": ev.verdict,
             "covered_points": ev.covered_points,
@@ -208,6 +247,10 @@ class WebService:
             "heading": ev.heading,
             "rel_path": chunk.rel_path or chunk.doc_file,
         }
+
+    def stats(self) -> dict[str, object]:
+        history = StudyHistoryStore.load(self.settings.history_path)
+        return compute_module_stats(history)
 
     def reindex(self, changed_only: bool = True) -> dict[str, object]:
         try:
@@ -263,6 +306,12 @@ def dispatch_request(
                     "application/json; charset=utf-8",
                     json.dumps(service.health()).encode("utf-8"),
                 )
+            if parsed.path == "/api/stats":
+                return (
+                    HTTPStatus.OK,
+                    "application/json; charset=utf-8",
+                    json.dumps(service.stats()).encode("utf-8"),
+                )
             if parsed.path in {"/api/vault/tree", "/api/vault"}:
                 return (
                     HTTPStatus.OK,
@@ -312,6 +361,8 @@ def dispatch_request(
                 res = service.quiz_question(
                     topic=str(data["topic"]) if data.get("topic") else None,
                     seed=seed,
+                    mode=str(data.get("mode", "random")),
+                    include_all=bool(data.get("include_all", False)),
                 )
                 return (
                     HTTPStatus.OK,

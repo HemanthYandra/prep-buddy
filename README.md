@@ -38,12 +38,14 @@ uv run prep eval --debug
 ```
 Runs all 15 test cases in `evals/golden.jsonl` (15/15, 100% pass rate) and prints the pass rate. Passing `--debug` displays exact failure reasons for any failing case.
 
-### Run active-recall quiz
+### Run active-recall quiz & weak-topic review
 ```bash
 uv run prep quiz
 uv run prep quiz --topic "Strings" --questions 3 --seed 42
+uv run prep review --topic "Patterns" --questions 3
+uv run prep stats
 ```
-Selects chunks from `index.json` (optionally filtered by `--topic` across filename, relative path, or heading, and reproducibly sampled with `--seed`), asks a grounded DSA interview question, prompts for your answer (enter `quit` or `exit` to stop early), and grades your response strictly against the source note with verdict (`Correct`, `Partially Correct`, or `Incorrect`), covered vs. missed points, reference answer, and exact citation.
+`prep quiz` selects chunks from `index.json` (optionally filtered by `--topic` and reproducibly sampled with `--seed`), asks a grounded DSA interview question, and grades your response strictly against the source note with verdict (`Correct`, `Partially Correct`, or `Incorrect`), covered vs. missed points, reference answer, and exact citation. Every evaluated attempt is persisted to `study_history.json`. `prep review` prioritizes `Incorrect` -> `Partially Correct` -> unpracticed chunks (pass `--all` to include recently `Correct` chunks), and `prep stats` displays accuracy and mastered vs. needs-review counts per vault folder.
 
 ### Run multi-turn chat REPL
 ```bash

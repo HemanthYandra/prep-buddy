@@ -38,6 +38,7 @@ def _build_test_settings(tmp_path: Path) -> Settings:
         docs_dir=docs_dir,
         index_path=tmp_path / "index.json",
         cache_path=tmp_path / "embed_cache.json",
+        history_path=tmp_path / "study_history.json",
         similarity_threshold=0.22,
     )
     chunks = [
@@ -275,4 +276,51 @@ def test_web_chat_multi_turn_endpoint_and_ui_clear_thread(tmp_path: Path) -> Non
     )
     assert status == 200
     assert json.loads(body)["status"] == "answered"
+
+
+def test_web_stats_and_review_mode_persist_and_prioritize(tmp_path: Path) -> None:
+    settings = _build_test_settings(tmp_path)
+    service = WebService(settings)
+
+    status, html = _call(service, "GET", "/")
+    assert status == 200
+    assert "Review Weak Spots" in html
+    assert "/api/stats" in html
+
+    # Empty stats
+    status, body = _call(service, "GET", "/api/stats")
+    assert status == 200
+    assert json.loads(body)["total_attempts"] == 0
+
+    # Evaluate Pattern - Sliding Window as Incorrect -> automatically persisted
+    status, body = _call(
+        service,
+        "POST",
+        "/api/quiz/evaluate",
+        {
+            "chunk_hash": "h_window",
+            "question": "What is complexity?",
+            "user_answer": "no idea",
+        },
+    )
+    assert status == 200
+    assert json.loads(body)["verdict"] == "Incorrect"
+    assert settings.history_path.exists()
+
+    # Stats reflect recorded attempt
+    status, body = _call(service, "GET", "/api/stats")
+    assert status == 200
+    stats = json.loads(body)
+    assert stats["total_attempts"] == 1
+    assert stats["needs_review_total"] == 1
+
+    # mode="review" prioritizes Incorrect chunk (h_window)
+    status, body = _call(
+        service,
+        "POST",
+        "/api/quiz/question",
+        {"mode": "review"},
+    )
+    assert status == 200
+    assert json.loads(body)["chunk_hash"] == "h_window"
 

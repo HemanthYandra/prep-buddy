@@ -299,6 +299,59 @@ def test_prep_chat_repl_commands_and_missing_index(monkeypatch, tmp_path: Path) 
     assert "Topic filter cleared" in res.output
 
 
+def test_prep_review_and_stats_persist_and_prioritize(monkeypatch, tmp_path: Path) -> None:
+    docs_dir = tmp_path / "docs"
+    mod1 = docs_dir / "01. Intermediate Module"
+    mod1.mkdir(parents=True)
+    (mod1 / "AG Pairs.md").write_text(
+        "# AG Pairs\n\n## Optimal\nCarry forward countG in O(N) time.\n",
+        encoding="utf-8",
+    )
+    (mod1 / "Strings.md").write_text(
+        "# Strings\n\n## Immutability\nString is immutable; use StringBuilder.\n",
+        encoding="utf-8",
+    )
+
+    history_path = tmp_path / "study_history.json"
+    monkeypatch.setenv("PREP_BUDDY_FAKE", "1")
+    monkeypatch.setenv("PREP_BUDDY_DOCS_DIR", str(docs_dir))
+    monkeypatch.setenv("PREP_BUDDY_INDEX_PATH", str(tmp_path / "index.json"))
+    monkeypatch.setenv("PREP_BUDDY_CACHE_PATH", str(tmp_path / "embed_cache.json"))
+    monkeypatch.setenv("PREP_BUDDY_HISTORY_PATH", str(history_path))
+
+    assert runner.invoke(app, ["index"]).exit_code == 0
+
+    # Empty stats -> 0 attempts
+    res_empty_stats = runner.invoke(app, ["stats"])
+    assert res_empty_stats.exit_code == 0, res_empty_stats.output
+    assert "0" in res_empty_stats.output
+
+    # Answer AG Pairs incorrectly via prep quiz (records Incorrect)
+    res_quiz = runner.invoke(
+        app,
+        ["quiz", "--topic", "AG Pairs", "--questions", "1", "--seed", "1"],
+        input="wrong answer\n",
+    )
+    assert res_quiz.exit_code == 0, res_quiz.output
+    assert history_path.exists()
+
+    # prep review should prioritize AG Pairs (Incorrect) first
+    res_review = runner.invoke(
+        app,
+        ["review", "--questions", "1"],
+        input="Carry forward countG in O(N) time.\n",
+    )
+    assert res_review.exit_code == 0, res_review.output
+    assert "AG Pairs.md" in res_review.output
+
+    # prep stats displays module table
+    res_stats = runner.invoke(app, ["stats"])
+    assert res_stats.exit_code == 0, res_stats.output
+    assert "01. Intermediate Module" in res_stats.output
+    assert "50.0%" in res_stats.output
+
+
+
 
 
 
