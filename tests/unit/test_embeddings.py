@@ -13,11 +13,17 @@ from prep_buddy.config import Settings
 from prep_buddy.embeddings import Embedder
 
 
-def _make_settings(tmp_path: Path, fake: bool = True) -> Settings:
+def _make_settings(
+    tmp_path: Path,
+    fake: bool = True,
+    embed_provider: str = "gemini",
+    embed_model: str = "gemini-embedding-001",
+) -> Settings:
     return Settings(
         gemini_api_key=None if fake else "dummy-test-key",
         fake_mode=fake,
-        embed_model="gemini-embedding-1.0",
+        embed_provider=embed_provider,
+        embed_model=embed_model,
         gen_model="gemini-3.5-flash-lite",
         docs_dir=tmp_path / "docs",
         index_path=tmp_path / "index.json",
@@ -59,7 +65,8 @@ def test_live_mode_requires_api_key(tmp_path: Path) -> None:
     settings = Settings(
         gemini_api_key=None,
         fake_mode=False,
-        embed_model="gemini-embedding-1.0",
+        embed_provider="gemini",
+        embed_model="gemini-embedding-001",
         gen_model="gemini-3.5-flash-lite",
         docs_dir=tmp_path / "docs",
         index_path=tmp_path / "index.json",
@@ -159,4 +166,143 @@ def test_live_does_not_retry_non_rate_limit_error(monkeypatch, tmp_path: Path) -
 
     assert mock_client.models.embed_content.call_count == 1
     assert sleeps == []
+
+
+def test_fastembed_provider_uses_text_embedding_and_normalizes(monkeypatch, tmp_path: Path) -> None:
+    import sys
+
+    created_models: list[str] = []
+
+    class FakeTextEmbedding:
+        def __init__(self, model_name: str) -> None:
+            created_models.append(model_name)
+
+        def embed(self, texts: list[str]):
+            for idx, _ in enumerate(texts):
+                yield np.array([3.0, 4.0], dtype=np.float32) if idx == 0 else np.array([0.0, 5.0], dtype=np.float32)
+
+    monkeypatch.setitem(sys.modules, "fastembed", SimpleNamespace(TextEmbedding=FakeTextEmbedding))
+
+    settings = _make_settings(
+        tmp_path,
+        fake=False,
+        embed_provider="fastembed",
+        embed_model="BAAI/bge-small-en-v1.5",
+    )
+    embedder = Embedder(settings)
+    vecs = embedder.embed_texts(["first chunk", "second chunk"])
+
+    assert created_models == ["BAAI/bge-small-en-v1.5"]
+    assert len(vecs) == 2
+    assert np.allclose(vecs[0], [0.6, 0.8], atol=1e-5)
+    assert np.allclose(vecs[1], [0.0, 1.0], atol=1e-5)
+
+
+def test_embed_cache_separates_providers_and_models(monkeypatch, tmp_path: Path) -> None:
+    import json
+    import sys
+
+    class FakeTextEmbedding:
+        def __init__(self, model_name: str) -> None:
+            self.model_name = model_name
+
+        def embed(self, texts: list[str]):
+            for _ in texts:
+                yield np.array([1.0, 0.0], dtype=np.float32)
+
+    monkeypatch.setitem(sys.modules, "fastembed", SimpleNamespace(TextEmbedding=FakeTextEmbedding))
+
+    fast_settings = _make_settings(
+        tmp_path,
+        fake=False,
+        embed_provider="fastembed",
+        embed_model="BAAI/bge-small-en-v1.5",
+    )
+    fast_embedder = Embedder(fast_settings)
+    vecs_fast, stats_fast = fast_embedder.embed_with_cache(["hello"], ["hash1"])
+    assert stats_fast == {"hits": 0, "misses": 1}
+
+    gemini_settings = _make_settings(
+        tmp_path,
+        fake=False,
+        embed_provider="gemini",
+        embed_model="gemini-embedding-001",
+    )
+    gemini_embedder = Embedder(gemini_settings)
+    mock_client = MagicMock()
+    mock_client.models.embed_content.return_value = SimpleNamespace(
+        embeddings=[SimpleNamespace(values=[0.0, 1.0])]
+    )
+    gemini_embedder._client = mock_client
+
+    vecs_gemini, stats_gemini = gemini_embedder.embed_with_cache(["hello"], ["hash1"])
+    assert stats_gemini == {"hits": 0, "misses": 1}
+    assert not np.allclose(vecs_fast, vecs_gemini)
+
+    cache = json.loads((tmp_path / "embed_cache.json").read_text(encoding="utf-8"))
+    assert "fastembed:BAAI/bge-small-en-v1.5:hash1" in cache
+    assert "gemini:gemini-embedding-001:hash1" in cache
+
+
+def test_fastembed_replaces_gemini_model_name_with_bge_small(monkeypatch, tmp_path: Path) -> None:
+    import sys
+
+    created_models: list[str] = []
+
+    class FakeTextEmbedding:
+        def __init__(self, model_name: str) -> None:
+            created_models.append(model_name)
+
+        def embed(self, texts: list[str]):
+            for _ in texts:
+                yield np.array([1.0, 0.0], dtype=np.float32)
+
+    monkeypatch.setitem(sys.modules, "fastembed", SimpleNamespace(TextEmbedding=FakeTextEmbedding))
+
+    settings = _make_settings(
+        tmp_path,
+        fake=False,
+        embed_provider="fastembed",
+        embed_model="gemini-embedding-001",
+    )
+    embedder = Embedder(settings)
+    vecs = embedder.embed_texts(["hello"])
+
+    assert created_models == ["BAAI/bge-small-en-v1.5"]
+    assert len(vecs) == 1
+
+
+def test_fastembed_prepends_bge_query_prefix_only_when_is_query_true(monkeypatch, tmp_path: Path) -> None:
+    import sys
+
+    seen_batches: list[list[str]] = []
+
+    class FakeTextEmbedding:
+        def __init__(self, model_name: str) -> None:
+            self.model_name = model_name
+
+        def embed(self, texts: list[str]):
+            seen_batches.append(list(texts))
+            for _ in texts:
+                yield np.array([1.0, 0.0], dtype=np.float32)
+
+    monkeypatch.setitem(sys.modules, "fastembed", SimpleNamespace(TextEmbedding=FakeTextEmbedding))
+
+    settings = _make_settings(
+        tmp_path,
+        fake=False,
+        embed_provider="fastembed",
+        embed_model="BAAI/bge-small-en-v1.5",
+    )
+    embedder = Embedder(settings)
+
+    embedder.embed_texts(["doc passage"], is_query=False)
+    embedder.embed_texts(["user question"], is_query=True)
+
+    assert seen_batches[0] == ["doc passage"]
+    assert seen_batches[1] == [
+        "Represent this sentence for searching relevant passages: user question"
+    ]
+
+
 

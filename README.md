@@ -20,7 +20,7 @@ A grounded CLI RAG assistant that answers Data Structures and Algorithms (DSA) i
 ```bash
 uv run prep index
 ```
-Scans `docs/`, embeds heading-scoped chunks with `gemini-embedding-1.0` (caching by content hash in `embed_cache.json`), and saves chunks + vectors to `index.json`.
+Scans `docs/`, embeds heading-scoped chunks locally with `fastembed` (`BAAI/bge-small-en-v1.5` by default, or `gemini-embedding-001` when `PREP_BUDDY_EMBED_PROVIDER=gemini`), caches vectors by provider/model + content hash in `embed_cache.json`, and saves chunks + vectors to `index.json`.
 
 ### Ask a question
 ```bash

@@ -124,3 +124,43 @@ def test_prep_eval_and_debug_output(monkeypatch, tmp_path: Path) -> None:
     assert "Missing.md" in res.output
 
 
+def test_ask_and_eval_pass_is_query_true(monkeypatch, tmp_path: Path) -> None:
+    from prep_buddy.embeddings import Embedder
+
+    docs_dir = tmp_path / "docs"
+    docs_dir.mkdir()
+    (docs_dir / "AG Pairs.md").write_text(
+        "# AG\n\n## Constraints\nUse long to avoid overflow.\n",
+        encoding="utf-8",
+    )
+    golden_path = tmp_path / "golden.jsonl"
+    golden_path.write_text(
+        '{"id": "q01", "kind": "basic", "question": "Why long?", '
+        '"expect": "found", "cite": "AG Pairs.md", "include_all": ["long"], '
+        '"include_any": [], "exclude": []}\n',
+        encoding="utf-8",
+    )
+
+    monkeypatch.setenv("PREP_BUDDY_FAKE", "1")
+    monkeypatch.setenv("PREP_BUDDY_DOCS_DIR", str(docs_dir))
+    monkeypatch.setenv("PREP_BUDDY_INDEX_PATH", str(tmp_path / "index.json"))
+    monkeypatch.setenv("PREP_BUDDY_CACHE_PATH", str(tmp_path / "embed_cache.json"))
+    monkeypatch.setenv("PREP_BUDDY_EVAL_PATH", str(golden_path))
+
+    assert runner.invoke(app, ["index"]).exit_code == 0
+
+    calls: list[bool] = []
+    orig_embed_texts = Embedder.embed_texts
+
+    def spy_embed_texts(self, texts: list[str], is_query: bool = False):
+        calls.append(is_query)
+        return orig_embed_texts(self, texts, is_query=is_query)
+
+    monkeypatch.setattr(Embedder, "embed_texts", spy_embed_texts)
+
+    assert runner.invoke(app, ["ask", "Why long?"]).exit_code == 0
+    assert runner.invoke(app, ["eval"]).exit_code == 0
+    assert calls == [True, True]
+
+
+

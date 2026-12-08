@@ -11,8 +11,8 @@
 
 ## 2. Embeddings & Offline Fake Mode
 
-- **Decision**: Use `google-genai` SDK (`gemini-embedding-1.0`) behind a small `prep_buddy/embeddings.py` adapter module. When `PREP_BUDDY_FAKE=1`, compute deterministic fixed-dimension normalized vectors from token/character n-gram hashing (e.g., 256-dim `numpy` float32 vector) so lexical/semantic overlap in tests is deterministic without API calls.
-- **Rationale**: Satisfies Constitution Principle IV (`PREP_BUDDY_FAKE=1` offline tests) and Principle V (no external vector DB). Content-hash caching in `embed_cache.json` (`sha256` of chunk text + model name) avoids re-embedding unchanged chunks across `prep index` runs.
+- **Decision**: Support `fastembed` (`BAAI/bge-small-en-v1.5`, default) and `google-genai` (`gemini-embedding-001`, via `PREP_BUDDY_EMBED_PROVIDER=gemini`) behind `prep_buddy/embeddings.py`. When `PREP_BUDDY_FAKE=1`, compute deterministic fixed-dimension normalized vectors from token hashing (256-dim `numpy` float32 vector) so tests run deterministically offline without API calls or model downloads.
+- **Rationale**: Local `fastembed` avoids embedding API rate limits while `PREP_BUDDY_EMBED_PROVIDER=gemini` preserves Gemini embedding support. Provider+model-scoped content-hash caching in `embed_cache.json` (`<provider>:<model>:<sha256>`) prevents collisions across models and avoids re-embedding unchanged chunks.
 - **Alternatives considered**: Random fake vectors (useless for retrieval tests because unrelated queries could match randomly), calling live API in tests (violates offline/quota-free rule).
 
 ## 3. Markdown Chunking, `DEPRECATED` Filtering, and Injection Hardening

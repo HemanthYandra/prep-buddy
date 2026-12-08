@@ -13,6 +13,8 @@ import numpy as np
 from prep_buddy.config import Settings
 
 _FAKE_DIM = 256
+_DEFAULT_FASTEMBED_MODEL = "BAAI/bge-small-en-v1.5"
+_BGE_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 _BATCH_SIZE = 50
 _INTER_BATCH_SLEEP_SECONDS = 2.0
 _MAX_RETRIES = 3
@@ -56,6 +58,7 @@ class Embedder:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self._client = None
+        self._fastembed_model = None
 
     def _get_client(self):
         if self._client is None:
@@ -65,6 +68,37 @@ class Embedder:
 
             self._client = genai.Client(api_key=self.settings.gemini_api_key)
         return self._client
+
+    def _resolve_fastembed_model(self) -> str:
+        model = self.settings.embed_model.strip()
+        if not model or model.lower().startswith("gemini-"):
+            return _DEFAULT_FASTEMBED_MODEL
+        return model
+
+    def _get_fastembed_model(self):
+        if self._fastembed_model is None:
+            from fastembed import TextEmbedding
+
+            self._fastembed_model = TextEmbedding(model_name=self._resolve_fastembed_model())
+        return self._fastembed_model
+
+    def _embed_fastembed(self, texts: list[str], is_query: bool = False) -> list[list[float]]:
+        """Embed texts locally using fastembed TextEmbedding and L2-normalize."""
+        model = self._get_fastembed_model()
+        resolved_model = self._resolve_fastembed_model()
+        inputs = (
+            [f"{_BGE_QUERY_PREFIX}{t}" for t in texts]
+            if is_query and resolved_model.lower().startswith("baai/bge-")
+            else texts
+        )
+        vectors: list[list[float]] = []
+        for raw_vec in model.embed(inputs):
+            arr = np.asarray(raw_vec, dtype=np.float32)
+            norm = float(np.linalg.norm(arr))
+            if norm > 0:
+                arr = arr / norm
+            vectors.append(arr.tolist())
+        return vectors
 
     def _embed_batch_with_retry(self, client, batch: list[str]):
         """Call embed_content on a batch with retry-with-backoff on 429 RESOURCE_EXHAUSTED."""
@@ -80,12 +114,14 @@ class Embedder:
                     continue
                 raise
 
-    def embed_texts(self, texts: list[str]) -> list[list[float]]:
+    def embed_texts(self, texts: list[str], is_query: bool = False) -> list[list[float]]:
         """Embed a list of texts into L2-normalized float vectors."""
         if not texts:
             return []
         if self.settings.fake_mode:
             return [_fake_embed(t) for t in texts]
+        if self.settings.embed_provider == "fastembed":
+            return self._embed_fastembed(texts, is_query=is_query)
 
         client = self._get_client()
         vectors: list[list[float]] = []
@@ -120,7 +156,16 @@ class Embedder:
     ) -> tuple[list[list[float]], dict[str, int]]:
         """Embed texts using content-hash cache, returning vectors and hit/miss stats."""
         cache = self.load_cache()
-        model_tag = "fake" if self.settings.fake_mode else self.settings.embed_model
+        effective_model = (
+            self._resolve_fastembed_model()
+            if self.settings.embed_provider == "fastembed"
+            else self.settings.embed_model
+        )
+        model_tag = (
+            "fake"
+            if self.settings.fake_mode
+            else f"{self.settings.embed_provider}:{effective_model}"
+        )
 
         results: list[list[float] | None] = [None] * len(texts)
         miss_indices: list[int] = []

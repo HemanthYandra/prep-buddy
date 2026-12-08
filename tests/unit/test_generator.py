@@ -145,3 +145,164 @@ def test_live_generator_escapes_doc_chunk_tags(tmp_path: Path) -> None:
     assert "</doc_chunk> and" not in sent_contents
     assert "<doc_chunk> breakout" not in sent_contents
 
+
+def test_live_generator_retries_on_503_with_exponential_backoff(monkeypatch, tmp_path: Path) -> None:
+    gen = AnswerGenerator(_make_settings(tmp_path, fake=False))
+    mock_client = MagicMock()
+    sleeps: list[float] = []
+    monkeypatch.setattr("prep_buddy.generator.time.sleep", lambda s: sleeps.append(s))
+
+    ok_resp = MagicMock()
+    ok_resp.text = (
+        '{"status": "answered", "answer": "O(log N) time, O(1) space.", '
+        '"citations": [{"doc_file": "binary-search-basics.md", "heading": "## Complexity"}]}'
+    )
+    mock_client.models.generate_content.side_effect = [
+        RuntimeError("503 UNAVAILABLE: high demand"),
+        RuntimeError("503 UNAVAILABLE: high demand"),
+        ok_resp,
+    ]
+    gen._client = mock_client
+
+    hits = [
+        SearchHit(
+            chunk=DocChunk(
+                doc_file="binary-search-basics.md",
+                heading="## Complexity",
+                text="Time Complexity: O(log N)",
+                content_hash="h1",
+            ),
+            score=0.9,
+        )
+    ]
+
+    resp = gen.generate("What is the complexity?", hits)
+
+    assert resp.status == "answered"
+    assert mock_client.models.generate_content.call_count == 3
+    assert sleeps == [2, 4]
+
+
+def test_live_generator_exhausts_retries_on_persistent_503(monkeypatch, tmp_path: Path) -> None:
+    gen = AnswerGenerator(_make_settings(tmp_path, fake=False))
+    mock_client = MagicMock()
+    sleeps: list[float] = []
+    monkeypatch.setattr("prep_buddy.generator.time.sleep", lambda s: sleeps.append(s))
+
+    mock_client.models.generate_content.side_effect = RuntimeError("503 UNAVAILABLE")
+    gen._client = mock_client
+
+    hits = [
+        SearchHit(
+            chunk=DocChunk(
+                doc_file="a.md",
+                heading="## H1",
+                text="Some fact.",
+                content_hash="h1",
+            ),
+            score=0.8,
+        )
+    ]
+
+    resp = gen.generate("Question?", hits)
+
+    assert resp.status == "error"
+    assert mock_client.models.generate_content.call_count == 5
+    assert sleeps == [2, 4, 8]
+    assert resp.error is not None
+    assert "503" in resp.error["message"]
+
+
+def test_live_generator_falls_back_to_gemini_2_5_flash_on_503(monkeypatch, tmp_path: Path) -> None:
+    gen = AnswerGenerator(_make_settings(tmp_path, fake=False))
+    mock_client = MagicMock()
+    sleeps: list[float] = []
+    monkeypatch.setattr("prep_buddy.generator.time.sleep", lambda s: sleeps.append(s))
+
+    fallback_resp = MagicMock()
+    fallback_resp.text = (
+        '{"status": "answered", "answer": "Use totalSum and leftSum.", '
+        '"citations": [{"doc_file": "Equilibrium Index of an Array.md", "heading": "## Optimal"}]}'
+    )
+    mock_client.models.generate_content.side_effect = [
+        RuntimeError("503 UNAVAILABLE"),
+        RuntimeError("503 UNAVAILABLE"),
+        RuntimeError("503 UNAVAILABLE"),
+        RuntimeError("503 UNAVAILABLE"),
+        fallback_resp,
+    ]
+    gen._client = mock_client
+
+    hits = [
+        SearchHit(
+            chunk=DocChunk(
+                doc_file="Equilibrium Index of an Array.md",
+                heading="## Optimal",
+                text="Compute totalSum and leftSum.",
+                content_hash="h1",
+            ),
+            score=0.85,
+        )
+    ]
+
+    resp = gen.generate("How to find equilibrium index?", hits)
+
+    assert resp.status == "answered"
+    assert "totalSum" in resp.answer
+    models_called = [
+        call.kwargs["model"] for call in mock_client.models.generate_content.call_args_list
+    ]
+    assert models_called == [
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash-lite",
+        "gemini-2.5-flash",
+    ]
+
+
+def test_live_generator_normalizes_log_big_o_notation(tmp_path: Path) -> None:
+    gen = AnswerGenerator(_make_settings(tmp_path, fake=False))
+    mock_client = MagicMock()
+    mock_resp = MagicMock()
+    mock_resp.text = (
+        '{"status": "answered", "answer": "Time is O(logN) and O(\\\\log N), space is O(1).", '
+        '"citations": [{"doc_file": "binary-search-basics.md", "heading": "### Complexity"}]}'
+    )
+    mock_client.models.generate_content.return_value = mock_resp
+    gen._client = mock_client
+
+    hits = [
+        SearchHit(
+            chunk=DocChunk(
+                doc_file="binary-search-basics.md",
+                heading="### Complexity",
+                text="O(log N)",
+                content_hash="h1",
+            ),
+            score=0.9,
+        )
+    ]
+
+    resp = gen.generate("What is the complexity?", hits)
+    assert resp.status == "answered"
+    assert "O(log N)" in resp.answer
+    assert "O(logN)" not in resp.answer
+    assert "\\log" not in resp.answer
+
+
+
+def test_system_instruction_enforces_plain_text_big_o_and_phrasing() -> None:
+    from prep_buddy.generator import _SYSTEM_INSTRUCTION
+
+    assert "O(log N)" in _SYSTEM_INSTRUCTION
+    assert "O(1)" in _SYSTEM_INSTRUCTION
+    assert "LaTeX" in _SYSTEM_INSTRUCTION
+    assert "exact variable names" in _SYSTEM_INSTRUCTION
+    assert "do not paraphrase" in _SYSTEM_INSTRUCTION.lower()
+    assert "specific algorithm or topic" in _SYSTEM_INSTRUCTION.lower()
+    assert "StringBuilder" in _SYSTEM_INSTRUCTION
+    assert "immutable" in _SYSTEM_INSTRUCTION
+    assert "reverse each row" in _SYSTEM_INSTRUCTION
+
+

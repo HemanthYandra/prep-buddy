@@ -11,7 +11,7 @@ Prep Buddy is a Python 3.12 CLI bot (`prep`) built with `uv`, `typer`, `rich`, `
 ## Technical Context
 
 **Language/Version**: Python 3.12+ (managed with `uv`)
-**Primary Dependencies**: `typer`, `rich`, `google-genai`, `numpy`, `python-dotenv`
+**Primary Dependencies**: `typer`, `rich`, `google-genai`, `fastembed`, `numpy`, `python-dotenv`
 **Storage**: Local JSON files (`index.json` for chunks + vectors, `embed_cache.json` for content-hashed embeddings)
 **Testing**: `pytest` with `PREP_BUDDY_FAKE=1` offline fakes and mocks
 **Target Platform**: Local CLI (macOS / Linux)
@@ -55,7 +55,7 @@ prep_buddy/
 ├── __init__.py
 ├── config.py            # Settings loaded from .env via python-dotenv
 ├── chunker.py           # Markdown parsing, DEPRECATED skip, HTML comment strip, heading split
-├── embeddings.py        # google-genai gemini-embedding-1.0 + PREP_BUDDY_FAKE=1 + embed_cache.json
+├── embeddings.py        # fastembed (BAAI/bge-small-en-v1.5) or google-genai (gemini-embedding-001) + PREP_BUDDY_FAKE=1 + embed_cache.json
 ├── search.py            # index.json load/save + numpy cosine similarity + threshold filter
 ├── generator.py         # google-genai gemini-3.5-flash-lite structured JSON + fake mode + error handling
 ├── evaluator.py         # Golden eval runner for evals/golden.jsonl + --debug diagnostics

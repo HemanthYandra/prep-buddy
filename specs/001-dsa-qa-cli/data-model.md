@@ -25,16 +25,16 @@ Persisted local search index mapping chunks to their embedding vectors.
 
 | Field | Type | Description |
 |---|---|---|
-| `embed_model` | `str` | Embedding model identifier used (e.g., `"gemini-embedding-1.0"` or `"fake"`) |
+| `embed_model` | `str` | Embedding provider/model identifier used (e.g., `"fastembed:BAAI/bge-small-en-v1.5"`, `"gemini:gemini-embedding-001"`, or `"fake"`) |
 | `chunks` | `list[dict]` | Serialized `DocChunk` records (`doc_file`, `heading`, `text`, `content_hash`) |
 | `vectors` | `list[list[float]]` | L2-normalized embedding vectors aligned 1:1 with `chunks` |
 
 ### 3. `EmbedCache` (`embed_cache.json`)
-Content-hash cache avoiding redundant embedding API calls across `prep index` runs.
+Content-hash cache avoiding redundant embedding calls across `prep index` runs.
 
 | Field | Type | Description |
 |---|---|---|
-| `<model>:<content_hash>` | `list[float]` | Cached embedding vector keyed by model name and chunk `content_hash` |
+| `<provider>:<model>:<content_hash>` | `list[float]` | Cached embedding vector keyed by provider, model name, and chunk `content_hash` (or `fake:<content_hash>` in fake mode) |
 
 ### 4. `Citation`
 Verifiable source reference included in `"answered"` responses.

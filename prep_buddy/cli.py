@@ -12,6 +12,7 @@ from prep_buddy.config import Settings, load_settings
 from prep_buddy.embeddings import Embedder
 from prep_buddy.evaluator import load_golden_cases, run_evaluation
 from prep_buddy.generator import AnswerGenerator, AskResponse
+from prep_buddy.retriever import hybrid_search
 from prep_buddy.search import IndexStore
 
 app = typer.Typer(help="Prep Buddy: Grounded DSA interview Q&A CLI.")
@@ -31,9 +32,11 @@ def answer_question(question: str, settings: Settings) -> AskResponse:
     try:
         store = IndexStore.load(settings.index_path)
         embedder = Embedder(settings)
-        query_vec = embedder.embed_texts([question])[0]
-        hits = store.search(
+        query_vec = embedder.embed_texts([question], is_query=True)[0]
+        hits = hybrid_search(
+            store,
             query_vec,
+            query_text=question,
             top_k=settings.top_k,
             threshold=settings.similarity_threshold,
         )
@@ -60,7 +63,11 @@ def index_cmd() -> None:
         hashes = [c.content_hash for c in chunks]
         vectors, cache_stats = embedder.embed_with_cache(embed_inputs, hashes)
 
-        model_tag = "fake" if settings.fake_mode else settings.embed_model
+        model_tag = (
+            "fake"
+            if settings.fake_mode
+            else f"{settings.embed_provider}:{settings.embed_model}"
+        )
         store = IndexStore(embed_model=model_tag, chunks=chunks, vectors=vectors)
         store.save(settings.index_path)
 
