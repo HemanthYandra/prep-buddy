@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Prep Buddy — DSA Study Assistant</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
   <style>
     :root {
       --bg: #141413;
@@ -52,6 +54,11 @@
     aside.sidebar {
       width: 260px;
       min-width: 260px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      flex-shrink: 0;
+      box-sizing: border-box;
       background: var(--sidebar);
       border-right: 1px solid var(--border);
       display: flex;
@@ -87,6 +94,8 @@
       font-weight: 700;
       font-size: 1.02rem;
       letter-spacing: -0.01em;
+      min-width: 0;
+      white-space: nowrap;
     }
     .brand-dot {
       width: 10px;
@@ -426,32 +435,164 @@
     .tok-kw { color: var(--accent); font-weight: 600; }
     .tok-str { color: var(--green); }
     .tok-cmt { color: var(--code-cmt); font-style: italic; }
+    .math-block { margin: 10px 0; overflow-x: auto; text-align: center; }
+    .math-fallback { font-family: var(--mono); font-size: 0.9em; color: var(--amber); }
+    .katex { font-size: 1.02em; }
+    .md-h1, .md-h2, .md-h3, .md-h4, .md-h5, .md-h6 {
+      margin: 16px 0 6px;
+      line-height: 1.3;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .md-h1 { font-size: 1.32rem; margin-top: 4px; }
+    .md-h2 { font-size: 1.1rem; color: var(--accent); border-bottom: 1px solid var(--border); padding-bottom: 4px; margin-top: 20px; }
+    .md-h3 { font-size: 0.98rem; color: var(--amber); margin-top: 14px; }
+    .md-h4, .md-h5, .md-h6 { font-size: 0.9rem; color: var(--muted); }
+    .md-table-wrap { overflow-x: auto; margin: 10px 0; }
+    table.md-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      border: 1px solid var(--border);
+    }
+    table.md-table th, table.md-table td {
+      border: 1px solid var(--border);
+      padding: 7px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    table.md-table th {
+      background: var(--surface-2);
+      font-weight: 600;
+      color: var(--text);
+    }
+    .vault-search-wrap {
+      position: sticky;
+      top: -16px;
+      background: var(--surface);
+      margin: -16px -16px 8px;
+      padding: 12px 16px 10px;
+      border-bottom: 1px solid var(--border);
+      z-index: 2;
+    }
+    .vault-search-row { display: flex; align-items: center; gap: 6px; }
+    .vault-search-row input {
+      flex: 1;
+      min-width: 0;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.84rem;
+      outline: none;
+    }
+    .vault-search-row input:focus { border-color: var(--accent); }
+    .vault-search-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 6px;
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+    mark.vault-hl {
+      background: rgba(245, 158, 11, 0.28);
+      color: var(--text);
+      border-radius: 3px;
+      padding: 0 2px;
+    }
+    :root[data-theme="light"] mark.vault-hl {
+      background: rgba(217, 119, 87, 0.25);
+    }
 
-    .vault-grid { display: grid; grid-template-columns: 270px 1fr; gap: 16px; }
+    .vault-grid { display: grid; grid-template-columns: 290px 1fr; gap: 16px; align-items: start; }
     @media (max-width: 840px) {
       body { flex-direction: column; overflow: auto; }
-      aside.sidebar { width: 100%; min-width: 0; border-right: none; border-bottom: 1px solid var(--border); }
+      aside.sidebar { width: 100%; min-width: 0; position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
       .vault-grid { grid-template-columns: 1fr; }
+      .vault-list { position: static; height: auto; max-height: 50vh; }
     }
-    .vault-list { max-height: 70vh; overflow-y: auto; }
-    .folder-title {
-      font-size: 0.72rem;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--accent);
-      margin: 12px 0 6px;
-      font-weight: 700;
+    .vault-list {
+      position: sticky;
+      top: 0;
+      height: calc(100vh - 36px);
+      max-height: 100vh;
+      overflow-y: auto;
+      flex-shrink: 0;
     }
-    .note-btn {
+    .tree-node { margin: 1px 0; }
+    .tree-children {
+      margin-left: 11px;
+      padding-left: 8px;
+      border-left: 1px solid var(--border);
+    }
+    .folder-btn {
       width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 6px;
       text-align: left;
       background: transparent;
       color: var(--text);
       border: 1px solid transparent;
       border-radius: 6px;
-      padding: 6px 8px;
+      padding: 4px 6px;
       cursor: pointer;
-      font-size: 0.84rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      min-width: 0;
+    }
+    .folder-btn:hover { background: var(--surface-2); }
+    .tree-chev {
+      width: 12px;
+      flex-shrink: 0;
+      color: var(--muted);
+      font-size: 0.72rem;
+      text-align: center;
+    }
+    .tree-folder-icon {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      color: var(--muted);
+    }
+    .tree-label {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .tree-count {
+      flex-shrink: 0;
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 500;
+      margin-left: 6px;
+    }
+    .note-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      text-align: left;
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 4px 6px 4px 20px;
+      cursor: pointer;
+      font-size: 0.81rem;
+      min-width: 0;
+    }
+    .note-btn:hover { background: var(--surface-2); color: var(--text); }
+    .note-btn.selected {
+      background: rgba(217, 119, 87, 0.14);
+      color: var(--accent);
+      border-color: rgba(217, 119, 87, 0.35);
+      font-weight: 600;
     }
     .note-btn:hover, .note-btn.selected {
       background: var(--surface-2);
@@ -555,7 +696,19 @@
     <section id="tab-vault" class="view">
       <div class="panel-scroll" style="max-width: 1080px;">
         <div class="vault-grid">
-          <div class="card vault-list" id="vault-tree">Loading vault...</div>
+          <div class="card vault-list">
+            <div class="vault-search-wrap">
+              <div class="vault-search-row">
+                <input id="vault-search" type="search" placeholder="Search... (/)" aria-label="Search vault notes" />
+                <button id="vault-search-clear" class="icon-btn" title="Clear search (Esc)" aria-label="Clear vault search" hidden>×</button>
+              </div>
+              <div class="vault-search-meta">
+                <span id="vault-match-count">0 notes</span>
+                <span>/ or ⌘K · Esc</span>
+              </div>
+            </div>
+            <div id="vault-tree">Loading vault...</div>
+          </div>
           <div class="card" id="vault-detail">Select a note from the left to inspect its sections.</div>
         </div>
       </div>
@@ -634,11 +787,45 @@
     }
 
     function highlightCode(code) {
-      let out = esc(code);
-      out = out.replace(/(\/\/[^\n]*|#[^\n]*)/g, '<span class="tok-cmt">$1</span>');
-      out = out.replace(/("(?:[^"\\]|\\.)*")/g, '<span class="tok-str">$1</span>');
-      out = out.replace(/\b(public|static|class|int|long|boolean|void|return|if|else|for|while|def|import|from)\b/g, '<span class="tok-kw">$1</span>');
+      const tokenRe = /(\/\/[^\n]*|#[^\n]*)|("(?:[^"\\]|\\.)*")|\b(public|static|class|int|long|boolean|void|return|if|else|for|while|def|import|from)\b/g;
+      const src = String(code);
+      let out = "";
+      let last = 0;
+      for (const m of src.matchAll(tokenRe)) {
+        const idx = m.index ?? 0;
+        if (idx > last) out += esc(src.slice(last, idx));
+        if (m[1] !== undefined) {
+          out += `<span class="tok-cmt">${esc(m[1])}</span>`;
+        } else if (m[2] !== undefined) {
+          out += `<span class="tok-str">${esc(m[2])}</span>`;
+        } else if (m[3] !== undefined) {
+          out += `<span class="tok-kw">${esc(m[3])}</span>`;
+        }
+        last = idx + m[0].length;
+      }
+      if (last < src.length) out += esc(src.slice(last));
       return out;
+    }
+
+    function renderMathSafe(latex, displayMode) {
+      const cleaned = String(latex).trim();
+      if (!cleaned) return "";
+      if (window.katex && typeof window.katex.renderToString === "function") {
+        try {
+          const rendered = window.katex.renderToString(cleaned, {
+            displayMode: Boolean(displayMode),
+            throwOnError: false,
+            strict: false,
+          });
+          return displayMode ? `<div class="math-block">${rendered}</div>` : rendered;
+        } catch (_err) {
+          // Fall back to readable raw LaTeX
+        }
+      }
+      const raw = esc(displayMode ? `$$${cleaned}$$` : `$${cleaned}$`);
+      return displayMode
+        ? `<div class="math-fallback math-block">${raw}</div>`
+        : `<span class="math-fallback">${raw}</span>`;
     }
 
     function renderMarkdown(text) {
@@ -648,12 +835,84 @@
         if (i % 2 === 1) {
           html += `<pre><code>${highlightCode(parts[i])}</code></pre>`;
         } else {
-          let block = esc(parts[i]);
-          block = block.replace(/`([^`]+)`/g, "<code>$1</code>");
-          block = block.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-          block = block.replace(/^\s*[-*]\s+(.+)$/gm, "<li>$1</li>");
-          block = block.replace(/(<li>.*<\/li>)/gs, "<ul>$1</ul>");
-          block = block.replace(/\n/g, "<br/>");
+          const codeSlots = [];
+          let src = parts[i].replace(/`([^`\n]+)`/g, (_m, code) => {
+            const idx = codeSlots.length;
+            codeSlots.push(code);
+            return `\u0000CODE_${idx}\u0000`;
+          });
+          const DOLLAR_TOKEN = "\u0000DOLLAR\u0000";
+          src = src.replace(/\\\$/g, DOLLAR_TOKEN);
+
+          const mathSlots = [];
+          src = src.replace(/\$\$([\s\S]+?)\$\$/g, (_m, expr) => {
+            const idx = mathSlots.length;
+            mathSlots.push({ expr, display: true });
+            return `\u0000MATH_${idx}\u0000`;
+          });
+          src = src.replace(/\$([^\n$]+?)\$/g, (m, expr) => {
+            if (/^\d[\d,.]*\s+/.test(expr)) return m;
+            const idx = mathSlots.length;
+            mathSlots.push({ expr, display: false });
+            return `\u0000MATH_${idx}\u0000`;
+          });
+
+          const isTableSep = (line) =>
+            /^\|?(?:\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?$/.test(line.trim());
+          const splitCells = (line) =>
+            line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+          const formatInline = (s) =>
+            s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+
+          const lines = esc(src).split("\n");
+          const out = [];
+          let liIdx = 0;
+          while (liIdx < lines.length) {
+            const cur = lines[liIdx];
+            const hMatch = cur.match(/^\s*(#{1,6})\s+(.+)$/);
+            if (hMatch) {
+              const level = hMatch[1].length;
+              out.push(`<h${level} class="md-h${level}">${formatInline(hMatch[2])}</h${level}>`);
+              liIdx++;
+              continue;
+            }
+            if (cur.trim().includes("|") && liIdx + 1 < lines.length && isTableSep(lines[liIdx + 1])) {
+              const headers = splitCells(cur);
+              liIdx += 2;
+              const rows = [];
+              while (liIdx < lines.length && lines[liIdx].trim().startsWith("|")) {
+                rows.push(splitCells(lines[liIdx]));
+                liIdx++;
+              }
+              const thead = `<thead><tr>${headers.map((h) => `<th>${formatInline(h)}</th>`).join("")}</tr></thead>`;
+              const tbody = rows.length
+                ? `<tbody>${rows.map((r) => `<tr>${headers.map((_, ci) => `<td>${formatInline(r[ci] ?? "")}</td>`).join("")}</tr>`).join("")}</tbody>`
+                : "";
+              out.push(`<div class="md-table-wrap"><table class="md-table">${thead}${tbody}</table></div>`);
+              continue;
+            }
+            if (/^\s*[-*]\s+/.test(cur)) {
+              const items = [];
+              while (liIdx < lines.length && /^\s*[-*]\s+/.test(lines[liIdx])) {
+                items.push(`<li>${formatInline(lines[liIdx].replace(/^\s*[-*]\s+/, ""))}</li>`);
+                liIdx++;
+              }
+              out.push(`<ul>${items.join("")}</ul>`);
+              continue;
+            }
+            out.push(formatInline(cur) + "<br/>");
+            liIdx++;
+          }
+
+          let block = out.join("");
+          block = block.replaceAll(DOLLAR_TOKEN, "$");
+          block = block.replace(/\u0000MATH_(\d+)\u0000/g, (_m, idx) => {
+            const item = mathSlots[Number(idx)];
+            return item ? renderMathSafe(item.expr, item.display) : "";
+          });
+          block = block.replace(/\u0000CODE_(\d+)\u0000/g, (_m, idx) => {
+            return `<code>${esc(codeSlots[Number(idx)] ?? "")}</code>`;
+          });
           html += `<div>${block}</div>`;
         }
       }
@@ -971,6 +1230,172 @@
     document.getElementById("quiz-review-btn").addEventListener("click", () => startQuizQuestion("review"));
 
     // Vault Browser
+    let vaultNotes = [];
+    let vaultSearchQuery = "";
+    let selectedVaultRelPath = "";
+    const expandedFolders = new Set();
+    let vaultTreeInitialized = false;
+
+    const FOLDER_SVG = `<svg class="tree-folder-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>`;
+
+    function highlightVaultMatch(text, query) {
+      const source = String(text || "");
+      const q = String(query || "").trim();
+      if (!q) return esc(source);
+      const lowerSrc = source.toLowerCase();
+      const lowerQ = q.toLowerCase();
+      let out = "";
+      let pos = 0;
+      while (pos < source.length) {
+        const idx = lowerSrc.indexOf(lowerQ, pos);
+        if (idx === -1) {
+          out += esc(source.slice(pos));
+          break;
+        }
+        out += esc(source.slice(pos, idx));
+        out += `<mark class="vault-hl">${esc(source.slice(idx, idx + q.length))}</mark>`;
+        pos = idx + q.length;
+      }
+      return out;
+    }
+
+    function buildVaultTree(notes) {
+      const root = { name: "", path: "", children: new Map(), notes: [], totalNotes: 0 };
+      for (const n of notes) {
+        const rel = String(n.rel_path || n.doc_file || "");
+        const parts = rel.split("/").filter(Boolean);
+        const folders = parts.length > 1 ? parts.slice(0, -1) : (n.folder ? [n.folder] : []);
+        let node = root;
+        let accPath = "";
+        for (const seg of folders) {
+          accPath = accPath ? `${accPath}/${seg}` : seg;
+          if (!node.children.has(seg)) {
+            node.children.set(seg, {
+              name: seg,
+              path: accPath,
+              children: new Map(),
+              notes: [],
+              totalNotes: 0,
+            });
+          }
+          node = node.children.get(seg);
+        }
+        node.notes.push(n);
+      }
+
+      const countSubtree = (node) => {
+        let total = node.notes.length;
+        for (const child of node.children.values()) {
+          total += countSubtree(child);
+        }
+        node.totalNotes = total;
+        return total;
+      };
+      countSubtree(root);
+      return root;
+    }
+
+    function renderTreeNode(node, depth, q) {
+      const cmp = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+      const childNodes = Array.from(node.children.values()).sort((a, b) => cmp(a.name, b.name));
+      const sortedNotes = [...node.notes].sort((a, b) => cmp(a.doc_file, b.doc_file));
+
+      let html = "";
+      for (const child of childNodes) {
+        const isOpen = Boolean(q) || expandedFolders.has(child.path);
+        const chev = isOpen ? "▾" : "▸";
+        html += `<div class="tree-node">`;
+        html += `<button class="folder-btn" data-folder="${esc(child.path)}" title="${esc(child.path)}">` +
+          `<span class="tree-chev">${chev}</span>` +
+          `${FOLDER_SVG}` +
+          `<span class="tree-label">${highlightVaultMatch(child.name, q)}</span>` +
+          `<span class="tree-count">${child.totalNotes}</span>` +
+          `</button>`;
+        if (isOpen) {
+          html += `<div class="tree-children">${renderTreeNode(child, depth + 1, q)}</div>`;
+        }
+        html += `</div>`;
+      }
+
+      for (const n of sortedNotes) {
+        const displayName = String(n.doc_file || "").replace(/\.md$/i, "");
+        const sel = n.rel_path === selectedVaultRelPath ? " selected" : "";
+        html += `<button class="note-btn${sel}" data-rel="${esc(n.rel_path)}" title="${esc(n.rel_path)}">` +
+          `<span class="tree-label">${highlightVaultMatch(displayName, q)}</span>` +
+          `<span class="tree-count">${n.chunk_count}</span>` +
+          `</button>`;
+      }
+      return html;
+    }
+
+    function renderVaultTree() {
+      const treeEl = document.getElementById("vault-tree");
+      const countEl = document.getElementById("vault-match-count");
+      const clearBtn = document.getElementById("vault-search-clear");
+      const q = vaultSearchQuery.trim().toLowerCase();
+      if (clearBtn) clearBtn.hidden = q.length === 0;
+
+      const filtered = q
+        ? vaultNotes.filter((n) => {
+            const haystack = [n.doc_file, n.rel_path, n.folder, n.topic, n.pattern]
+              .filter(Boolean)
+              .join(" ")
+              .toLowerCase();
+            return haystack.includes(q);
+          })
+        : vaultNotes;
+
+      if (countEl) {
+        countEl.textContent = q
+          ? `${filtered.length} / ${vaultNotes.length} notes`
+          : `${vaultNotes.length} notes`;
+      }
+
+      if (!filtered.length) {
+        treeEl.innerHTML = `<div class="muted" style="padding:12px 4px;font-size:0.84rem;">No notes match "${esc(vaultSearchQuery.trim())}".</div>`;
+        return;
+      }
+
+      const root = buildVaultTree(filtered);
+      treeEl.innerHTML = renderTreeNode(root, 0, q);
+
+      treeEl.querySelectorAll(".folder-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const folderPath = btn.dataset.folder || "";
+          if (expandedFolders.has(folderPath)) {
+            expandedFolders.delete(folderPath);
+          } else {
+            expandedFolders.add(folderPath);
+          }
+          renderVaultTree();
+        });
+      });
+
+      treeEl.querySelectorAll(".note-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          selectedVaultRelPath = btn.dataset.rel || "";
+          treeEl.querySelectorAll(".note-btn").forEach((b) => b.classList.remove("selected"));
+          btn.classList.add("selected");
+          const detail = document.getElementById("vault-detail");
+          const r = await fetch(`/api/vault/file?rel_path=${encodeURIComponent(selectedVaultRelPath)}`);
+          const note = await r.json();
+          const noteTitle = String(note.doc_file || "").replace(/\.md$/i, "");
+          if (note.raw_markdown) {
+            detail.innerHTML = `<div class="cite" style="margin-bottom:8px;">${esc(note.rel_path)}</div>` +
+              `<div class="vault-note-body">${renderMarkdown(note.raw_markdown)}</div>`;
+          } else {
+            detail.innerHTML = `<h3>${esc(noteTitle)}</h3><div class="cite">${esc(note.rel_path)}</div>` +
+              note.chunks.map((c) => {
+                const headingText = String(c.heading || "").replace(/^#{1,6}\s*/, "");
+                return `<div style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px;"><h4 class="md-h3" style="margin:0 0 6px;">${esc(headingText)}</h4>${renderMarkdown(c.text)}</div>`;
+              }).join("");
+          }
+          const scroller = document.querySelector("#tab-vault .panel-scroll");
+          if (scroller) scroller.scrollTop = 0;
+        });
+      });
+    }
+
     async function loadVaultTree() {
       if (vaultLoaded) return;
       const treeEl = document.getElementById("vault-tree");
@@ -981,28 +1406,45 @@
         return;
       }
       vaultLoaded = true;
-      const byFolder = {};
-      for (const n of data.notes) {
-        if (!byFolder[n.folder]) byFolder[n.folder] = [];
-        byFolder[n.folder].push(n);
-      }
-      treeEl.innerHTML = Object.keys(byFolder).sort().map((folder) => {
-        const items = byFolder[folder].map((n) => `<button class="note-btn" data-rel="${esc(n.rel_path)}">${esc(n.doc_file)} <span style="color:var(--muted)">(${n.chunk_count})</span></button>`).join("");
-        return `<div class="folder-title">${esc(folder)}</div>${items}`;
-      }).join("");
+      vaultNotes = Array.isArray(data.notes) ? data.notes : [];
+      renderVaultTree();
+    }
 
-      treeEl.querySelectorAll(".note-btn").forEach((btn) => {
-        btn.addEventListener("click", async () => {
-          treeEl.querySelectorAll(".note-btn").forEach((b) => b.classList.remove("selected"));
-          btn.classList.add("selected");
-          const detail = document.getElementById("vault-detail");
-          const r = await fetch(`/api/vault/file?rel_path=${encodeURIComponent(btn.dataset.rel)}`);
-          const note = await r.json();
-          detail.innerHTML = `<h3>${esc(note.doc_file)}</h3><div class="cite">${esc(note.rel_path)}</div>` +
-            note.chunks.map((c) => `<div style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px;"><h4 style="color:var(--accent);margin:0 0 6px;">${esc(c.heading)}</h4>${renderMarkdown(c.text)}</div>`).join("");
-        });
+    const vaultSearchEl = document.getElementById("vault-search");
+    const vaultClearEl = document.getElementById("vault-search-clear");
+    if (vaultSearchEl) {
+      vaultSearchEl.addEventListener("input", () => {
+        vaultSearchQuery = vaultSearchEl.value;
+        renderVaultTree();
       });
     }
+    if (vaultClearEl) {
+      vaultClearEl.addEventListener("click", () => {
+        vaultSearchQuery = "";
+        if (vaultSearchEl) {
+          vaultSearchEl.value = "";
+          vaultSearchEl.focus();
+        }
+        renderVaultTree();
+      });
+    }
+    document.addEventListener("keydown", (e) => {
+      const vaultTab = document.getElementById("tab-vault");
+      if (!vaultTab || !vaultTab.classList.contains("active")) return;
+      const tag = (document.activeElement?.tagName || "").toUpperCase();
+      const inInput = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+      if ((e.key === "/" && !inInput) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k")) {
+        if (vaultSearchEl) {
+          e.preventDefault();
+          vaultSearchEl.focus();
+          vaultSearchEl.select();
+        }
+      } else if (e.key === "Escape" && (document.activeElement === vaultSearchEl || vaultSearchQuery)) {
+        vaultSearchQuery = "";
+        if (vaultSearchEl) vaultSearchEl.value = "";
+        renderVaultTree();
+      }
+    });
 
     loadThreads();
     renderChatsList();

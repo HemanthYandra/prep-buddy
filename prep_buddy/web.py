@@ -85,7 +85,18 @@ class WebService:
             raise WebServiceError(
                 HTTPStatus.NOT_FOUND, "NotFound", f"Note not found in index: {rel_path}"
             )
-        return {
+        raw_markdown: str | None = None
+        docs_root = self.settings.docs_dir.resolve()
+        candidate = (docs_root / rel_path).resolve()
+        if candidate.is_relative_to(docs_root) and candidate.is_file():
+            raw_text = candidate.read_text(encoding="utf-8")
+            if raw_text.startswith("---\n"):
+                end_fm = raw_text.find("\n---\n", 4)
+                if end_fm != -1:
+                    raw_text = raw_text[end_fm + 5 :].lstrip("\n")
+            raw_markdown = raw_text
+
+        payload: dict[str, object] = {
             "doc_file": matches[0].doc_file,
             "rel_path": matches[0].rel_path or matches[0].doc_file,
             "chunks": [
@@ -93,6 +104,9 @@ class WebService:
                 for c in matches
             ],
         }
+        if raw_markdown is not None:
+            payload["raw_markdown"] = raw_markdown
+        return payload
 
     def ask(self, question: str, topic: str | None = None) -> dict[str, object]:
         if not question or not question.strip():

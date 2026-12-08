@@ -382,3 +382,69 @@ def test_web_vault_upload_and_split_pane_ui(tmp_path: Path) -> None:
     )
     assert status == 400
 
+
+def test_web_katex_math_and_vault_search_ui(tmp_path: Path) -> None:
+    settings = _build_test_settings(tmp_path)
+    service = WebService(settings)
+
+    status, html = _call(service, "GET", "/")
+    assert status == 200
+    for marker in (
+        "katex.min.css",
+        "katex.min.js",
+        "renderMathSafe",
+        "window.katex",
+        "math-fallback",
+        'id="vault-search"',
+        'id="vault-match-count"',
+        'id="vault-search-clear"',
+        "renderVaultTree",
+        "vault-hl",
+        "Escape",
+    ):
+        assert marker in html
+
+    # Inline code masking must happen before math delimiter extraction inside renderMarkdown
+    render_md_start = html.index("function renderMarkdown(")
+    render_md_body = html[render_md_start : render_md_start + 1500]
+    assert "`([^`]+)`" in render_md_body or "`([^`\\n]+)`" in render_md_body
+    code_mask_pos = render_md_body.index("CODE_")
+    math_mask_pos = render_md_body.index("MATH_")
+    assert code_mask_pos < math_mask_pos
+    assert "md-h${level}" in html
+    assert "raw_markdown" in html
+    assert "src.matchAll(tokenRe)" in html
+
+    # Full markdown note on disk preserves empty parent headings like ## Brute Force and ## Optimal
+    note_rel = "01. Intermediate Module/04. Strings/Length of the Longest Palindromic Substring.md"
+    note_path = settings.docs_dir / note_rel
+    note_path.parent.mkdir(parents=True, exist_ok=True)
+    note_path.write_text(
+        "---\ntopic: Strings\n---\n\n# Length of the Longest Palindromic Substring\n\n"
+        "## Brute Force\n### Intuition\nCheck every substring.\n\n"
+        "## Optimal\n### Intuition\nExpand around center.\n",
+        encoding="utf-8",
+    )
+    from prep_buddy.chunker import DocChunk
+    from prep_buddy.embeddings import Embedder
+    from prep_buddy.search import IndexStore
+
+    store = IndexStore.load(settings.index_path)
+    extra_chunk = DocChunk(
+        doc_file="Length of the Longest Palindromic Substring.md",
+        rel_path=note_rel,
+        heading="### Intuition",
+        text="Check every substring.",
+        content_hash="h_lps_brute",
+    )
+    store.chunks.append(extra_chunk)
+    store.vectors.append(Embedder(settings).embed_texts([extra_chunk.text])[0])
+    store.save(settings.index_path)
+
+    status, body = _call(service, "GET", f"/api/vault/file?rel_path={note_rel}")
+    assert status == 200
+    note_data = json.loads(body)
+    assert "## Brute Force" in note_data["raw_markdown"]
+    assert "## Optimal" in note_data["raw_markdown"]
+    assert "topic: Strings" not in note_data["raw_markdown"]
+
