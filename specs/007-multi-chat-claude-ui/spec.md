@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-08
 
-**Status**: Draft
+**Status**: Implemented (consolidated with `011-claude-chat-ux` UX upgrades)
 
 **Input**: User description: "Multi-session isolated chats, topic-anchored follow-up retrieval, and a Claude-inspired dark UI in `prep-buddy`: Multiple independent chat threads (each with unique `id`, auto-generated `title` from first user prompt with rename/delete support, optional `topic` filter, isolated `history` array, **New chat** button, scrollable **Chats** list, and `localStorage` persistence). Follow-up retrieval anchoring so follow-up questions without explicit problem names (e.g., 'can you please give me the java code?' or 'Could you please give me the optimal algorithm?') anchor to the active thread's topic/earlier turns instead of returning `not_found`. Editorial Claude-inspired dark palette (#141413 charcoal, #1c1c1a/#242421 surfaces, hairline borders, #d97757/#f59e0b terracotta/amber accents, 780px centered reading column, collapsed Sources(N), pinned bottom pill composer)."
 
@@ -70,8 +70,9 @@ The web interface presents a calm, editorial dark-mode reading experience with a
 - **FR-002**: The left sidebar MUST include a **New chat** button and a scrollable **Chats** list, persisting all threads in `localStorage`.
 - **FR-003**: Switching active chats MUST swap the displayed messages and send only the active thread's `history` in `POST /api/chat`.
 - **FR-004**: Follow-up retrieval query construction MUST anchor conversational follow-ups—including requests for code, optimal approach, complexity, dry run, or edge cases that omit the problem name—to the active thread's earlier user turns and/or recently cited document titles, while still allowing genuinely unrelated out-of-docs questions to return `not_found`.
-- **FR-005**: The Web UI MUST adopt an editorial dark palette (`#141413` background, `#1c1c1a` / `#242421` surfaces, hairline borders, `#d97757` / `#f59e0b` accents) with a `780px` centered reading column, collapsed `Sources (N)` drawers, and a pinned bottom pill composer.
-- **FR-006**: All multi-chat and follow-up anchoring behaviors MUST be covered by automated offline tests passing under `PREP_BUDDY_FAKE=1`.
+- **FR-005**: The Web UI MUST adopt an editorial dark/light palette (`#141413` background, `#1c1c1a` / `#242421` surfaces, hairline borders, `#d97757` / `#f59e0b` accents) with a `980px` reading column, collapsed `Sources (N)` drawers, a sticky active chat title header (`#chat-header`) when messages exist, and a centered time-aware greeting (`getTimeGreeting()`) + two-row auto-expanding `<textarea>` composer card (`.composer-card`) that docks to the bottom once messages are sent.
+- **FR-006**: Typing `/` in the composer MUST open `#slash-menu` (`/quiz`, `/dryrun`, `/intuition`, `/scope`), clicking `+` (`#scope-picker-btn`) MUST open a searchable `#scope-picker` popover, the sidebar MUST order sections as Brand Header → Knowledge Base → Workspace (`Quiz & Weak Spots`, `Vault Browser`) → `+ New chat` → `#chat-search` + Pinned/Recent non-empty `#chats-list` → Module Filter with a floating `position: fixed` `•••` menu (`Pin`/`Unpin`, `Rename`, `Delete`), and messages MUST expose a hover toolbar (`.msg-actions`: `Copy`, `Regenerate`, `Edit`).
+- **FR-007**: All multi-chat, follow-up anchoring, and Claude Chat UX behaviors MUST be covered by automated offline tests passing under `PREP_BUDDY_FAKE=1`.
 
 ### Key Entities
 

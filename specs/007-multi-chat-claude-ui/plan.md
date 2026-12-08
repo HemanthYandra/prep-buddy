@@ -17,3 +17,9 @@ Upgrade `prep_buddy/chat.py` (`build_retrieval_query()`) so conversational follo
 - **I–III (Grounding, Citations, Injection Safety):** PASS — Anchoring only augments retrieval for follow-ups while `AnswerGenerator` remains strictly grounded in `<doc_chunk>`.
 - **IV (Test-First & Offline):** PASS — All new behaviors tested offline under `PREP_BUDDY_FAKE=1`.
 - **V–VI (Simplicity & Secrets):** PASS — Zero new dependencies; `localStorage` stores only non-secret chat threads.
+
+## Claude Chat UX Consolidation (formerly `011-claude-chat-ux`)
+
+- **Centered Empty State & Two-Row Composer (`prep_buddy/web_ui.html`):** `#tab-ask.is-empty` centers `#chat-greeting` (`getTimeGreeting()`) above `.composer-card` (`<textarea id="ask-question">` with `autoResizeComposer()`, `Enter` sends, `Shift+Enter` newline, and `.composer-toolbar` with `+` `#scope-picker-btn`, `#chat-scope-bar`, `#ask-btn`), docking cleanly to the bottom once `history.length > 0` with a sticky `#chat-header` title bar and `980px` reading column.
+- **Slash Commands & `+` Note Picker:** `#slash-menu` (`/quiz`, `/dryrun`, `/intuition`, `/scope`) with keyboard navigation, and `#scope-picker` backed by `/api/vault/tree`.
+- **Sidebar Organization & Floating `•••` Menu:** Ordered as Brand Header → Knowledge Base → Workspace (`Quiz & Weak Spots`, `Vault Browser`) → `+ New chat` → `#chat-search` + expanded Pinned/Recent non-empty `#chats-list` → Module Filter, with `#chat-menu-portal` (`position: fixed; z-index: 999`) for `Pin`/`Unpin`, `Rename`, `Delete`, plus `.msg-actions` (`Copy`, `Regenerate`, `Edit`).

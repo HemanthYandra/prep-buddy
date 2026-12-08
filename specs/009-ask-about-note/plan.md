@@ -40,5 +40,6 @@ Add an **"Ask about this note"** quick-action button (`#ask-about-note-btn`) in 
 
 ## Project Structure
 
-- `prep_buddy/web_ui.html` — `.vault-reader-bar` + `.ask-note-btn` styles, `#ask-about-note-btn` in `#vault-detail` header, `askAboutVaultNote()` handoff helper.
-- `tests/unit/test_web.py` — Offline Web UI assertions for `#ask-about-note-btn` and Chat handoff.
+- `prep_buddy/web_ui.html` — `.vault-reader-bar` + `.ask-note-btn` styles, `#ask-about-note-btn` in `#vault-detail` header, `askAboutVaultNote()` handoff helper, `#chat-scope-bar` + quick-study chips, `#vault-jump-pills` + `buildVaultJumpPills()` milestone `<h2>` jump navigation (`detail.scrollTo`), and balanced full-width Vault reader layout.
+- `prep_buddy/retriever.py`, `prep_buddy/chat.py`, `prep_buddy/web.py` — `source_file` note-scoped retrieval on `/api/ask` and `/api/chat`.
+- `tests/unit/test_web.py`, `tests/unit/test_retriever.py` — Offline assertions for `#ask-about-note-btn`, `source_file` scoping, and `#vault-jump-pills`.

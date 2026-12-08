@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-09
 
-**Status**: Draft
+**Status**: Implemented (consolidated with `010-section-jump-pills`)
 
 **Input**: User description: "Add an 'Ask about this note' quick-action button in the Vault Browser note reader (`prep_buddy/web_ui.html`) that appears when a note is selected (hidden/disabled when no note is selected), switches to the Chat tab on click, opens/focuses a new isolated chat thread, pre-populates the composer with a context-ready prompt referencing the selected note's title/topic without auto-sending, and focuses the input box, plus offline tests in `tests/unit/test_web.py`."
 
@@ -54,7 +54,8 @@ Clicking **"Ask about this note"** switches the active workspace tab from **Vaul
 - **FR-002**: Clicking **"Ask about this note"** MUST create and activate a brand-new chat thread with `source_file` attached to that thread's state, switch to the `ask` (**Chat**) tab, display a dismissible **`Scoped to: <Clean Note Title> ×`** pill plus 3 quick-prompt chips (`Summarize intuition`, `Walk through dry run`, `Quiz me on edge cases`) above the composer, and focus the empty `#ask-question` composer without auto-sending.
 - **FR-003**: `POST /api/ask` and `POST /api/chat` (and `hybrid_search` / `filter_store_by_source_file` in `prep_buddy/retriever.py`) MUST accept an optional `source_file` (relative note path) parameter to restrict retrieval to that exact Markdown file when provided, while keeping default behavior (`source_file` omitted/null) completely unchanged.
 - **FR-004**: Clicking `×` on the **`Scoped to:`** pill MUST clear `source_file` on that chat thread so subsequent questions search the full vault.
-- **FR-005**: `tests/unit/test_web.py` and `tests/unit/test_retriever.py` MUST include offline tests under `PREP_BUDDY_FAKE=1` verifying `source_file` filtering on `/api/ask`, `/api/chat`, and `hybrid_search`, as well as the `#ask-about-note-btn`, `#chat-scope-bar`, and quick-prompt chips in `prep_buddy/web_ui.html`.
+- **FR-005**: `tests/unit/test_web.py` and `tests/unit/test_retriever.py` MUST include offline tests under `PREP_BUDDY_FAKE=1` verifying `source_file` filtering on `/api/ask`, `/api/chat`, and `hybrid_search`, as well as `#ask-about-note-btn`, `#chat-scope-bar`, quick-prompt chips, and milestone section jump pills in `prep_buddy/web_ui.html`.
+- **FR-006 (Section Jump Pills & Reader Layout)**: `#vault-detail` MUST render a compact `#vault-jump-pills` bar beneath `.vault-reader-bar` scanning `<h2>` milestone headings (`Pattern Recognition`, `Brute Force`, `Better`, `Optimal`, `Edge Cases`, capped at 5 pills; hidden when `< 2` exist). Clicking a pill MUST scroll only `#vault-detail` via `detail.scrollTo({ top: targetTop, behavior: "smooth" })` (never `scrollIntoView()`), toggle `.active`, and preserve balanced full-width Vault reader proportions.
 
 ### Key Entities
 
