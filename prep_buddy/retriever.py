@@ -26,6 +26,12 @@ _KEY_LARGE_FILE_HEADINGS = {
     "## Key Learnings",
     "## Core Idea & Mental Model",
 }
+_EXAMPLE_QUERY_RE = re.compile(r"\b(examples?|dry\s*run)\b", re.IGNORECASE)
+_EXAMPLE_HEADING_RE = re.compile(r"\b(examples?|dry\s*run|formula)\b", re.IGNORECASE)
+_EXAMPLE_BODY_RE = re.compile(
+    r"(\b(?:examples?|dry\s*run|formula)\b|input:|output:)",
+    re.IGNORECASE,
+)
 
 
 def _distinctive_tokens(text: str) -> set[str]:
@@ -64,6 +70,8 @@ def _lexical_boost(
     chunk_tokens: set[str],
     df: Counter[str],
     total_chunks: int,
+    chunk_text: str = "",
+    is_example_query: bool = False,
 ) -> float:
     if not query_tokens:
         return 0.0
@@ -89,6 +97,12 @@ def _lexical_boost(
             boost += 0.25
         elif doc_file.startswith("Mistake - "):
             boost -= 0.20
+
+        if is_example_query:
+            if _EXAMPLE_HEADING_RE.search(heading):
+                boost += 0.22
+            elif _EXAMPLE_BODY_RE.search(chunk_text):
+                boost += 0.14
 
     return boost
 
@@ -120,6 +134,7 @@ def hybrid_search(
     cosine_scores = (matrix / mat_norms) @ q
 
     query_tokens = _distinctive_tokens(query_text) if query_text else set()
+    is_example_query = bool(_EXAMPLE_QUERY_RE.search(query_text)) if query_text else False
     chunk_token_sets, df = _chunk_token_sets(store) if query_tokens else ([], Counter())
     total_chunks = len(store.chunks)
 
@@ -134,6 +149,8 @@ def hybrid_search(
                 chunk_token_sets[idx],
                 df,
                 total_chunks,
+                chunk_text=chunk.text,
+                is_example_query=is_example_query,
             )
             if query_tokens and cos > 0.05
             else 0.0

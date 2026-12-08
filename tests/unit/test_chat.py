@@ -109,3 +109,49 @@ def test_chat_session_clear_and_topic_switching(tmp_path: Path) -> None:
     r2 = session.send("How does Kadane algorithm work?")
     assert r2.status == "answered"
     assert r2.citations[0]["doc_file"] == "Max Sum Contiguous Subarray.md"
+
+
+def test_followup_example_anchors_prefix_sum_and_returns_answered(tmp_path: Path) -> None:
+    settings = Settings(
+        gemini_api_key=None,
+        fake_mode=True,
+        embed_provider="fastembed",
+        embed_model="BAAI/bge-small-en-v1.5",
+        gen_model="gemini-3.5-flash-lite",
+        docs_dir=tmp_path / "docs",
+        index_path=tmp_path / "index.json",
+        cache_path=tmp_path / "embed_cache.json",
+        similarity_threshold=0.22,
+    )
+    chunks = [
+        DocChunk(
+            doc_file="Concept - Prefix Sum.md",
+            rel_path="01. Intermediate Module/01. Prefix Sum/Concept - Prefix Sum.md",
+            heading="## Core Idea & Mental Model",
+            text="Prefix sum precomputes cumulative sums so range sum queries run in O(1).",
+            content_hash="ps_idea",
+        ),
+        DocChunk(
+            doc_file="Concept - Prefix Sum.md",
+            rel_path="01. Intermediate Module/01. Prefix Sum/Concept - Prefix Sum.md",
+            heading="## Examples & Dry Run",
+            text="Input: A = [2, 4, 6], query(1, 2). Formula: ps[R] - ps[L-1] = 12 - 2 = 10. Output: 10.",
+            content_hash="ps_ex",
+        ),
+    ]
+    embedder = Embedder(settings)
+    vecs = embedder.embed_texts([f"{c.doc_file}\n{c.heading}\n{c.text}" for c in chunks])
+    IndexStore(embed_model="fake", chunks=chunks, vectors=vecs).save(settings.index_path)
+
+    engine = ChatEngine(settings)
+    r1 = engine.reply("Could you please give me the intuition of prefix sum?")
+    assert r1.status == "answered"
+    assert r1.citations[0]["doc_file"] == "Concept - Prefix Sum.md"
+
+    anchored_query = build_retrieval_query("can you give me an example?", r1.history)
+    assert "prefix sum" in anchored_query.lower()
+    assert "examples" in anchored_query.lower()
+
+    r2 = engine.reply("can you give me an example?", history=r1.history)
+    assert r2.status == "answered"
+    assert r2.citations[0]["doc_file"] == "Concept - Prefix Sum.md"

@@ -10,16 +10,16 @@ from prep_buddy.config import Settings
 from prep_buddy.embeddings import Embedder
 from prep_buddy.generator import AnswerGenerator
 from prep_buddy.quiz import filter_chunks_by_topic
-from prep_buddy.retriever import hybrid_search
+from prep_buddy.retriever import _distinctive_tokens, hybrid_search
 from prep_buddy.search import IndexStore
 
 _FOLLOWUP_RE = re.compile(
     r"\b(it|its|that|this|they|them|their|those|these|former|latter|above|same|more|why|how|"
-    r"java\s+code|the\s+code|optimal\s+(?:algorithm|approach|solution)|brute\s*force|"
-    r"dry\s*run|edge\s*cases?|time\s+complexity|space\s+complexity|intuition|pseudocode|"
-    r"give\s+me\s+the|show\s+me\s+the)\b",
+    r"examples?|walkthrough|code|java|optimal|approach|complexity|brute\s*force|"
+    r"dry\s*run|edge\s*cases?|intuition|pseudocode|give\s+me|show\s+me)\b",
     re.IGNORECASE,
 )
+_EXAMPLE_FOLLOWUP_RE = re.compile(r"\b(examples?|dry\s*run)\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -85,25 +85,31 @@ def build_retrieval_query(
     if not user_turns:
         return cleaned
 
-    is_short = len(cleaned.split()) <= 3
+    is_short = len(cleaned.split()) <= 3 or len(_distinctive_tokens(cleaned)) < 4
     has_followup_cue = bool(_FOLLOWUP_RE.search(cleaned))
     if not (is_short or has_followup_cue):
         return cleaned
 
-    cited_stems: list[str] = []
+    anchor_parts: list[str] = []
     for turn in reversed(history):
         if turn.role == "assistant" and turn.citations:
             for c in turn.citations[:2]:
                 doc = c.get("doc_file", "")
                 if doc:
                     stem = Path(doc).stem
-                    if stem not in cited_stems:
-                        cited_stems.append(stem)
+                    if stem and stem not in anchor_parts:
+                        anchor_parts.append(stem)
+                heading = c.get("heading", "").lstrip("#").strip()
+                if heading and heading not in anchor_parts:
+                    anchor_parts.append(heading)
             break
 
     recent_context = " ".join(user_turns[-max_user_turns:])
-    anchor = " ".join(cited_stems)
-    return " ".join(part for part in (anchor, recent_context, cleaned) if part)
+    anchor = " ".join(anchor_parts)
+    extra_keywords = "Examples Dry Run Formula" if _EXAMPLE_FOLLOWUP_RE.search(cleaned) else ""
+    return " ".join(
+        part for part in (anchor, recent_context, extra_keywords, cleaned) if part
+    )
 
 
 class ChatEngine:
