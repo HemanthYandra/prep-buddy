@@ -594,6 +594,73 @@
       border-color: rgba(217, 119, 87, 0.35);
       font-weight: 600;
     }
+    .vault-reader-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .ask-note-btn {
+      background: var(--surface-2);
+      color: var(--accent);
+      border: 1px solid rgba(217, 119, 87, 0.45);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .ask-note-btn:hover {
+      background: rgba(217, 119, 87, 0.14);
+      border-color: var(--accent);
+    }
+    .chat-scope-bar {
+      max-width: 780px;
+      margin: 0 auto 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .chat-scope-bar[hidden] { display: none; }
+    .scope-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(217, 119, 87, 0.14);
+      border: 1px solid rgba(217, 119, 87, 0.45);
+      color: var(--accent);
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+    .scope-pill button {
+      background: transparent;
+      border: none;
+      color: var(--accent);
+      cursor: pointer;
+      font-size: 0.9rem;
+      line-height: 1;
+      padding: 0 2px;
+    }
+    .scope-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .scope-chips .chip {
+      padding: 3px 10px;
+      font-size: 0.76rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .scope-chips .chip:hover { border-color: var(--accent); color: var(--text); }
     .note-btn:hover, .note-btn.selected {
       background: var(--surface-2);
       border-color: var(--accent);
@@ -669,6 +736,14 @@
         <div id="ask-thread"></div>
       </div>
       <div class="composer-wrap">
+        <div id="chat-scope-bar" class="chat-scope-bar" hidden>
+          <span class="scope-pill"><span id="chat-scope-label">Scoped to:</span><button id="chat-scope-clear" type="button" title="Clear note scope" aria-label="Clear note scope">×</button></span>
+          <div class="scope-chips">
+            <button class="chip" type="button" data-q="Summarize the core intuition and mental model.">Summarize intuition</button>
+            <button class="chip" type="button" data-q="Walk through a concrete example and dry run step by step.">Walk through dry run</button>
+            <button class="chip" type="button" data-q="Quiz me on the edge cases and constraints of this problem. Ask me 2-3 short, specific questions based strictly on the notes WITHOUT revealing the answers yet, and wait for my response to grade me.">Quiz me on edge cases</button>
+          </div>
+        </div>
         <div class="composer-pill">
           <input id="ask-question" type="text" placeholder="Ask a DSA question or follow-up from your notes..." />
           <button id="ask-btn" class="send-circle" title="Send">↑</button>
@@ -740,30 +815,33 @@
     let vaultLoaded = false;
     let activeQuiz = null;
 
-    function newThreadObj(topic = null) {
+    function newThreadObj(topic = null, sourceFile = null, sourceTitle = null) {
       return {
         id: "chat_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
         title: "New chat",
         topic: topic,
+        source_file: sourceFile,
+        source_title: sourceTitle,
         history: [],
       };
     }
 
     function loadThreads() {
+      let saved = [];
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed.threads) && parsed.threads.length > 0) {
-            threads = parsed.threads;
-            activeThreadId = parsed.activeThreadId || threads[0].id;
-            return;
+          if (Array.isArray(parsed.threads)) {
+            saved = parsed.threads.filter(
+              (x) => x && Array.isArray(x.history) && x.history.length > 0
+            );
           }
         }
       } catch (_err) {}
-      const t = newThreadObj();
-      threads = [t];
-      activeThreadId = t.id;
+      const fresh = newThreadObj();
+      threads = [fresh, ...saved];
+      activeThreadId = fresh.id;
     }
 
     function saveThreads() {
@@ -851,7 +929,7 @@
             return `\u0000MATH_${idx}\u0000`;
           });
           src = src.replace(/\$([^\n$]+?)\$/g, (m, expr) => {
-            if (/^\d[\d,.]*\s+/.test(expr)) return m;
+            if (/^\d[\d,.]*\s+[a-zA-Z]/.test(expr) && !/[\\=<>^_+\-*/(){}[\]]/.test(expr)) return m;
             const idx = mathSlots.length;
             mathSlots.push({ expr, display: false });
             return `\u0000MATH_${idx}\u0000`;
@@ -979,8 +1057,23 @@
       return `<div class="msg-role" style="color:var(--accent);">Prep Buddy <span class="badge ${badgeCls}">${esc(turn.status || "answered")}</span></div><div>${renderMarkdown(turn.content)}</div><div style="margin-top:8px;">${cites}</div>${sourcesHtml}`;
     }
 
+    function renderScopeBar() {
+      const bar = document.getElementById("chat-scope-bar");
+      const label = document.getElementById("chat-scope-label");
+      if (!bar || !label) return;
+      const t = getActiveThread();
+      if (t && t.source_file) {
+        const displayTitle = t.source_title || String(t.source_file).split("/").pop().replace(/\.md$/i, "");
+        label.textContent = `Scoped to: ${displayTitle}`;
+        bar.hidden = false;
+      } else {
+        bar.hidden = true;
+      }
+    }
+
     function renderActiveThread() {
       const t = getActiveThread();
+      renderScopeBar();
       const threadEl = document.getElementById("ask-thread");
       const hero = document.getElementById("chat-hero");
       threadEl.innerHTML = "";
@@ -1147,7 +1240,12 @@
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message, history: priorApiHistory, topic: t.topic }),
+        body: JSON.stringify({
+          message,
+          history: priorApiHistory,
+          topic: t.topic,
+          source_file: t.source_file || null,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -1174,6 +1272,19 @@
     document.querySelectorAll(".starter-chips .chip").forEach((chip) => {
       chip.addEventListener("click", () => sendChatMessage(chip.dataset.q));
     });
+    document.querySelectorAll(".scope-chips .chip").forEach((chip) => {
+      chip.addEventListener("click", () => sendChatMessage(chip.dataset.q));
+    });
+    const scopeClearBtn = document.getElementById("chat-scope-clear");
+    if (scopeClearBtn) {
+      scopeClearBtn.addEventListener("click", () => {
+        const t = getActiveThread();
+        t.source_file = null;
+        t.source_title = null;
+        saveThreads();
+        renderScopeBar();
+      });
+    }
 
     // Quiz
     async function startQuizQuestion(mode) {
@@ -1328,6 +1439,27 @@
       return html;
     }
 
+    function askAboutVaultNote(note) {
+      const noteTitle = String(note?.doc_file || "").replace(/\.md$/i, "").trim();
+      const sourceFile = String(note?.rel_path || note?.doc_file || "").trim();
+      if (!noteTitle || !sourceFile) return;
+      threads = threads.filter((x) => Array.isArray(x.history) && x.history.length > 0);
+      const t = newThreadObj(null, sourceFile, noteTitle);
+      t.title = noteTitle;
+      threads.unshift(t);
+      activeThreadId = t.id;
+      saveThreads();
+      renderChatsList();
+      renderActiveThread();
+      syncTopicPills();
+      switchTab("ask");
+      const input = document.getElementById("ask-question");
+      if (input) {
+        input.value = "";
+        input.focus();
+      }
+    }
+
     function renderVaultTree() {
       const treeEl = document.getElementById("vault-tree");
       const countEl = document.getElementById("vault-match-count");
@@ -1380,15 +1512,23 @@
           const r = await fetch(`/api/vault/file?rel_path=${encodeURIComponent(selectedVaultRelPath)}`);
           const note = await r.json();
           const noteTitle = String(note.doc_file || "").replace(/\.md$/i, "");
+          const headerHtml = `<div class="vault-reader-bar">` +
+            `<div class="cite">${esc(note.rel_path)}</div>` +
+            `<button id="ask-about-note-btn" class="ask-note-btn" type="button">Ask about this note</button>` +
+            `</div>`;
           if (note.raw_markdown) {
-            detail.innerHTML = `<div class="cite" style="margin-bottom:8px;">${esc(note.rel_path)}</div>` +
+            detail.innerHTML = headerHtml +
               `<div class="vault-note-body">${renderMarkdown(note.raw_markdown)}</div>`;
           } else {
-            detail.innerHTML = `<h3>${esc(noteTitle)}</h3><div class="cite">${esc(note.rel_path)}</div>` +
+            detail.innerHTML = headerHtml + `<h3>${esc(noteTitle)}</h3>` +
               note.chunks.map((c) => {
                 const headingText = String(c.heading || "").replace(/^#{1,6}\s*/, "");
                 return `<div style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px;"><h4 class="md-h3" style="margin:0 0 6px;">${esc(headingText)}</h4>${renderMarkdown(c.text)}</div>`;
               }).join("");
+          }
+          const askBtn = document.getElementById("ask-about-note-btn");
+          if (askBtn) {
+            askBtn.addEventListener("click", () => askAboutVaultNote(note));
           }
           const scroller = document.querySelector("#tab-vault .panel-scroll");
           if (scroller) scroller.scrollTop = 0;

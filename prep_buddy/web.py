@@ -21,7 +21,7 @@ from prep_buddy.history import (
 )
 from prep_buddy.indexer import index_vault
 from prep_buddy.quiz import QuizEngine, QuizQuestion, filter_chunks_by_topic, select_quiz_chunks
-from prep_buddy.retriever import hybrid_search
+from prep_buddy.retriever import filter_store_by_source_file, hybrid_search
 from prep_buddy.search import IndexStore
 
 _UI_HTML_PATH = Path(__file__).parent / "web_ui.html"
@@ -108,7 +108,12 @@ class WebService:
             payload["raw_markdown"] = raw_markdown
         return payload
 
-    def ask(self, question: str, topic: str | None = None) -> dict[str, object]:
+    def ask(
+        self,
+        question: str,
+        topic: str | None = None,
+        source_file: str | None = None,
+    ) -> dict[str, object]:
         if not question or not question.strip():
             raise WebServiceError(
                 HTTPStatus.BAD_REQUEST, "ValidationError", "Question must not be empty."
@@ -133,6 +138,8 @@ class WebService:
             search_store = IndexStore(
                 embed_model=store.embed_model, chunks=filtered_chunks, vectors=filtered_vectors
             )
+        if source_file and source_file.strip():
+            search_store = filter_store_by_source_file(search_store, source_file)
 
         try:
             embedder = Embedder(self.settings)
@@ -325,9 +332,12 @@ class WebService:
         message: str,
         history: list[dict[str, object]] | None = None,
         topic: str | None = None,
+        source_file: str | None = None,
     ) -> dict[str, object]:
         turns = [ChatTurn.from_dict(t) for t in (history or []) if isinstance(t, dict)]
-        resp = ChatEngine(self.settings).reply(message, history=turns, topic=topic)
+        resp = ChatEngine(self.settings).reply(
+            message, history=turns, topic=topic, source_file=source_file
+        )
         if resp.status == "error":
             err = resp.error or {"type": "ChatError", "message": "Chat request failed."}
             etype = err["type"]
@@ -410,6 +420,7 @@ def dispatch_request(
                 res = service.ask(
                     question=str(data.get("question", "")),
                     topic=str(data["topic"]) if data.get("topic") else None,
+                    source_file=str(data["source_file"]) if data.get("source_file") else None,
                 )
                 return (
                     HTTPStatus.OK,
@@ -456,6 +467,7 @@ def dispatch_request(
                     message=str(data.get("message", "")),
                     history=hist,
                     topic=str(data["topic"]) if data.get("topic") else None,
+                    source_file=str(data["source_file"]) if data.get("source_file") else None,
                 )
                 return (
                     HTTPStatus.OK,

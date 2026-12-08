@@ -363,3 +363,47 @@ def test_hybrid_search_retrieves_equilibrium_index_optimal_for_nl_question() -> 
     assert any(h.chunk.heading == "## Optimal" for h in hits)
 
 
+def test_hybrid_search_source_file_restricts_to_exact_note() -> None:
+    chunks = [
+        DocChunk(
+            doc_file="NoteA.md",
+            rel_path="Patterns/NoteA.md",
+            heading="## Core",
+            text="Sliding window tracks a contiguous subarray.",
+            content_hash="ha",
+        ),
+        DocChunk(
+            doc_file="NoteB.md",
+            rel_path="Patterns/NoteB.md",
+            heading="## Core",
+            text="Sliding window tracks a contiguous subarray with hash map.",
+            content_hash="hb",
+        ),
+    ]
+    store = IndexStore(
+        embed_model="fake",
+        chunks=chunks,
+        vectors=[[1.0, 0.0], [1.0, 0.0]],
+    )
+
+    scoped = hybrid_search(
+        store=store,
+        query_vector=[1.0, 0.0],
+        query_text="Sliding window",
+        top_k=5,
+        threshold=0.25,
+        source_file="Patterns/NoteA.md",
+    )
+    assert len(scoped) == 1
+    assert scoped[0].chunk.rel_path == "Patterns/NoteA.md"
+
+    unscoped = hybrid_search(
+        store=store,
+        query_vector=[1.0, 0.0],
+        query_text="Sliding window",
+        top_k=5,
+        threshold=0.25,
+    )
+    assert len(unscoped) == 2
+
+

@@ -10,7 +10,11 @@ from prep_buddy.config import Settings
 from prep_buddy.embeddings import Embedder
 from prep_buddy.generator import AnswerGenerator
 from prep_buddy.quiz import filter_chunks_by_topic
-from prep_buddy.retriever import _distinctive_tokens, hybrid_search
+from prep_buddy.retriever import (
+    _distinctive_tokens,
+    filter_store_by_source_file,
+    hybrid_search,
+)
 from prep_buddy.search import IndexStore
 
 _FOLLOWUP_RE = re.compile(
@@ -123,6 +127,7 @@ class ChatEngine:
         message: str,
         history: list[ChatTurn] | None = None,
         topic: str | None = None,
+        source_file: str | None = None,
     ) -> ChatResponse:
         prior_history = list(history or [])
         if not message or not message.strip():
@@ -166,6 +171,9 @@ class ChatEngine:
                     file_meta=store.file_meta,
                 )
 
+            if source_file and source_file.strip():
+                search_store = filter_store_by_source_file(search_store, source_file)
+
             retrieval_query = build_retrieval_query(message, prior_history)
             embedder = Embedder(self.settings)
             if (
@@ -185,6 +193,14 @@ class ChatEngine:
                 top_k=self.settings.top_k,
                 threshold=self.settings.similarity_threshold,
             )
+            if not hits and source_file and source_file.strip() and search_store.chunks:
+                hits = hybrid_search(
+                    search_store,
+                    query_vec,
+                    query_text=retrieval_query,
+                    top_k=self.settings.top_k,
+                    threshold=0.0,
+                )
         except Exception as exc:
             return ChatResponse(
                 status="error",

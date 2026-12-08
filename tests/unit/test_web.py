@@ -448,3 +448,96 @@ def test_web_katex_math_and_vault_search_ui(tmp_path: Path) -> None:
     assert "## Optimal" in note_data["raw_markdown"]
     assert "topic: Strings" not in note_data["raw_markdown"]
 
+
+def test_web_ask_about_note_action(tmp_path: Path) -> None:
+    settings = _build_test_settings(tmp_path)
+    service = WebService(settings)
+
+    status, html = _call(service, "GET", "/")
+    assert status == 200
+    for marker in (
+        "Ask about this note",
+        'id="ask-about-note-btn"',
+        "askAboutVaultNote",
+        "vault-reader-bar",
+        'id="chat-scope-bar"',
+        'id="chat-scope-clear"',
+        "Scoped to:",
+        "Summarize intuition",
+        "Walk through dry run",
+        "Quiz me on edge cases",
+        'switchTab("ask")',
+    ):
+        assert marker in html
+
+    fn_start = html.index("function askAboutVaultNote(")
+    fn_end = html.index("function renderVaultTree(")
+    fn_body = html[fn_start:fn_end]
+    assert "newThreadObj(" in fn_body
+    assert "threads.unshift(" in fn_body
+    assert "renderActiveThread()" in fn_body
+    assert 'switchTab("ask")' in fn_body
+    assert "ask-question" in fn_body
+    assert ".focus()" in fn_body
+    assert "/api/chat" not in fn_body
+
+    load_start = html.index("function loadThreads(")
+    load_end = html.index("function saveThreads(")
+    load_body = html[load_start:load_end]
+    assert "const fresh = newThreadObj()" in load_body
+    assert "activeThreadId = fresh.id" in load_body
+
+    # Backend source_file scoping on /api/ask and /api/chat restricts citations to that exact file
+    status, body = _call(
+        service,
+        "POST",
+        "/api/ask",
+        {
+            "question": "Explain window and StringBuilder",
+            "source_file": "Patterns/Pattern - Sliding Window.md",
+        },
+    )
+    assert status == 200
+    ask_res = json.loads(body)
+    assert ask_res["status"] == "answered"
+    assert all(c["doc_file"] == "Pattern - Sliding Window.md" for c in ask_res["citations"])
+
+    status, body = _call(
+        service,
+        "POST",
+        "/api/chat",
+        {
+            "message": "Summarize the core intuition and mental model.",
+            "history": [],
+            "source_file": "01. Intermediate Module/04. Strings/Concept - Strings & Immutability.md",
+        },
+    )
+    assert status == 200
+    chat_res = json.loads(body)
+    assert chat_res["status"] == "answered"
+    assert all(
+        c["doc_file"] == "Concept - Strings & Immutability.md" for c in chat_res["citations"]
+    )
+
+    # Interactive quiz chip instruction asks questions without dumping raw answers
+    assert "WITHOUT revealing the answers yet" in html
+    status, body = _call(
+        service,
+        "POST",
+        "/api/chat",
+        {
+            "message": (
+                "Quiz me on the edge cases and constraints of this problem. "
+                "Ask me 2-3 short, specific questions based strictly on the notes "
+                "WITHOUT revealing the answers yet, and wait for my response to grade me."
+            ),
+            "history": [],
+            "source_file": "01. Intermediate Module/04. Strings/Concept - Strings & Immutability.md",
+        },
+    )
+    assert status == 200
+    quiz_res = json.loads(body)
+    assert quiz_res["status"] == "answered"
+    assert "?" in quiz_res["answer"]
+    assert "WITHOUT revealing" not in quiz_res["answer"]
+

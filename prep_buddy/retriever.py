@@ -107,14 +107,36 @@ def _lexical_boost(
     return boost
 
 
+def filter_store_by_source_file(store: IndexStore, source_file: str) -> IndexStore:
+    """Return a sub-IndexStore restricted to chunks from the given relative path or filename."""
+    target = source_file.strip()
+    if not target:
+        return store
+    f_chunks = []
+    f_vecs = []
+    for c, v in zip(store.chunks, store.vectors, strict=True):
+        if (c.rel_path or c.doc_file) == target or c.doc_file == target:
+            f_chunks.append(c)
+            f_vecs.append(v)
+    return IndexStore(
+        embed_model=store.embed_model,
+        chunks=f_chunks,
+        vectors=f_vecs,
+        file_meta=store.file_meta,
+    )
+
+
 def hybrid_search(
     store: IndexStore,
     query_vector: list[float],
     query_text: str = "",
     top_k: int = 10,
     threshold: float = 0.25,
+    source_file: str | None = None,
 ) -> list[SearchHit]:
     """Rank chunks by cosine similarity plus IDF/filename lexical boost."""
+    if source_file and source_file.strip():
+        store = filter_store_by_source_file(store, source_file)
     if not store.chunks or not store.vectors:
         return []
 

@@ -42,7 +42,11 @@ _SYSTEM_INSTRUCTION = (
     "concatenation in a loop), explicitly state the underlying property from the <doc_chunk> context "
     "(e.g., that Java String is immutable) AND name the recommended alternatives mentioned in the "
     "<doc_chunk> context (e.g., StringBuilder or char[]).\n"
-    "7. Output valid JSON with keys: status, answer, citations."
+    "7. Output valid JSON with keys: status, answer, citations.\n"
+    "8. If the user explicitly asks to be quizzed without revealing answers yet, ask 2-3 short, "
+    "specific questions grounded strictly in the <doc_chunk> context WITHOUT revealing the answers, "
+    "and wait for the user's reply. When the user later submits their answers in conversation history, "
+    "grade them strictly against the <doc_chunk> facts."
 )
 
 
@@ -185,6 +189,16 @@ class AnswerGenerator:
                         citations.append({"doc_file": hit.chunk.doc_file, "heading": hit.chunk.heading})
             if not citations:
                 citations = [{"doc_file": top.chunk.doc_file, "heading": top.chunk.heading}]
+            if re.search(r"without revealing the answers", question, re.IGNORECASE):
+                q_prompts = [
+                    f"1. Based on {h.chunk.doc_file} ({h.chunk.heading}), what key constraint or edge case applies here?"
+                    for h in hits[:2]
+                ]
+                return AskResponse(
+                    status="answered",
+                    answer="\n".join(q_prompts) + "\n\nReply with your answers and I will grade them against your notes.",
+                    citations=citations,
+                )
             combined = " ".join(snippets)
             return AskResponse(
                 status="answered",
