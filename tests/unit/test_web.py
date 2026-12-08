@@ -1,0 +1,188 @@
+"""Unit and API dispatch tests for prep_buddy.web."""
+
+from __future__ import annotations
+
+import json
+import urllib.parse
+from pathlib import Path
+
+from prep_buddy.chunker import DocChunk
+from prep_buddy.config import Settings
+from prep_buddy.embeddings import Embedder
+from prep_buddy.search import IndexStore
+from prep_buddy.web import WebService, dispatch_request
+
+
+def _build_test_settings(tmp_path: Path) -> Settings:
+    docs_dir = tmp_path / "docs"
+    strings_dir = docs_dir / "01. Intermediate Module" / "04. Strings"
+    strings_dir.mkdir(parents=True)
+    (strings_dir / "Concept - Strings & Immutability.md").write_text(
+        "# Strings\n\n## String Immutability & `StringBuilder`\n"
+        "Java String objects are immutable; use StringBuilder or char[] in loops.\n",
+        encoding="utf-8",
+    )
+    patterns_dir = docs_dir / "Patterns"
+    patterns_dir.mkdir(parents=True)
+    (patterns_dir / "Pattern - Sliding Window.md").write_text(
+        "# Sliding Window\n\n## Complexity\nTime Complexity: O(N), Space Complexity: O(1).\n",
+        encoding="utf-8",
+    )
+
+    settings = Settings(
+        gemini_api_key=None,
+        fake_mode=True,
+        embed_provider="fastembed",
+        embed_model="BAAI/bge-small-en-v1.5",
+        gen_model="gemini-3.5-flash-lite",
+        docs_dir=docs_dir,
+        index_path=tmp_path / "index.json",
+        cache_path=tmp_path / "embed_cache.json",
+        similarity_threshold=0.22,
+    )
+    chunks = [
+        DocChunk(
+            doc_file="Concept - Strings & Immutability.md",
+            rel_path="01. Intermediate Module/04. Strings/Concept - Strings & Immutability.md",
+            heading="## String Immutability & `StringBuilder`",
+            text="Java String objects are immutable; use StringBuilder or char[] in loops.",
+            content_hash="h_strings",
+        ),
+        DocChunk(
+            doc_file="Pattern - Sliding Window.md",
+            rel_path="Patterns/Pattern - Sliding Window.md",
+            heading="## Complexity",
+            text="Time Complexity: O(N), Space Complexity: O(1).",
+            content_hash="h_window",
+        ),
+    ]
+    embedder = Embedder(settings)
+    vecs = embedder.embed_texts([f"{c.doc_file}\n{c.heading}\n{c.text}" for c in chunks])
+    IndexStore(embed_model="fake", chunks=chunks, vectors=vecs).save(settings.index_path)
+    return settings
+
+
+def _call(service: WebService, method: str, path: str, payload: dict | None = None):
+    raw = json.dumps(payload).encode("utf-8") if payload is not None else b""
+    status, _ctype, out = dispatch_request(service, method, path, raw)
+    return int(status), out.decode("utf-8")
+
+
+def test_web_routes_serve_ui_and_all_api_endpoints(tmp_path: Path) -> None:
+    settings = _build_test_settings(tmp_path)
+    service = WebService(settings)
+
+    # 1. GET / serves dark-mode HTML UI
+    status, html = _call(service, "GET", "/")
+    assert status == 200
+    assert "Prep Buddy" in html
+    assert "Vault Browser" in html
+
+    # 2. GET /api/health
+    status, body = _call(service, "GET", "/api/health")
+    assert status == 200
+    health = json.loads(body)
+    assert health["status"] == "ok"
+    assert health["index_loaded"] is True
+    assert health["chunk_count"] == 2
+
+    # 3. GET /api/vault/tree
+    status, body = _call(service, "GET", "/api/vault/tree")
+    assert status == 200
+    tree = json.loads(body)
+    rel_paths = {n["rel_path"] for n in tree["notes"]}
+    assert "01. Intermediate Module/04. Strings/Concept - Strings & Immutability.md" in rel_paths
+    assert "Patterns/Pattern - Sliding Window.md" in rel_paths
+
+    # 4. GET /api/vault/file
+    q_path = urllib.parse.quote(
+        "01. Intermediate Module/04. Strings/Concept - Strings & Immutability.md"
+    )
+    status, body = _call(service, "GET", f"/api/vault/file?rel_path={q_path}")
+    assert status == 200
+    note = json.loads(body)
+    assert note["doc_file"] == "Concept - Strings & Immutability.md"
+    assert len(note["chunks"]) == 1
+
+    # 5. POST /api/ask (grounded)
+    status, body = _call(
+        service,
+        "POST",
+        "/api/ask",
+        {"question": "Why use StringBuilder when String is immutable?", "topic": "Strings"},
+    )
+    assert status == 200
+    ask_ok = json.loads(body)
+    assert ask_ok["status"] == "answered"
+    assert ask_ok["citations"][0]["doc_file"] == "Concept - Strings & Immutability.md"
+    assert ask_ok["citations"][0]["rel_path"].startswith("01. Intermediate Module/")
+    assert len(ask_ok["chunks"]) >= 1
+
+    # 6. POST /api/ask (not_found)
+    status, body = _call(
+        service,
+        "POST",
+        "/api/ask",
+        {"question": "How does Dijkstra shortest path priority queue work?"},
+    )
+    assert status == 200
+    ask_nf = json.loads(body)
+    assert ask_nf["status"] == "not_found"
+    assert ask_nf["citations"] == []
+
+    # 7. POST /api/quiz/question & /api/quiz/evaluate
+    status, body = _call(
+        service,
+        "POST",
+        "/api/quiz/question",
+        {"topic": "Strings", "seed": 42},
+    )
+    assert status == 200
+    q_payload = json.loads(body)
+    assert q_payload["doc_file"] == "Concept - Strings & Immutability.md"
+
+    status, body = _call(
+        service,
+        "POST",
+        "/api/quiz/evaluate",
+        {
+            "chunk_hash": q_payload["chunk_hash"],
+            "question": q_payload["question"],
+            "user_answer": "Java String objects are immutable so use StringBuilder or char[] in loops.",
+        },
+    )
+    assert status == 200
+    ev = json.loads(body)
+    assert ev["verdict"] == "Correct"
+    assert ev["doc_file"] == "Concept - Strings & Immutability.md"
+
+    # 8. Error cases: empty question -> 400, unknown file -> 404, unknown topic -> 404
+    status, _ = _call(service, "POST", "/api/ask", {"question": "  "})
+    assert status == 400
+
+    status, _ = _call(service, "GET", "/api/vault/file?rel_path=missing.md")
+    assert status == 404
+
+    status, _ = _call(service, "POST", "/api/quiz/question", {"topic": "NoSuchTopic"})
+    assert status == 404
+
+
+def test_web_service_reports_missing_index_cleanly(tmp_path: Path) -> None:
+    settings = Settings(
+        gemini_api_key=None,
+        fake_mode=True,
+        embed_provider="fastembed",
+        embed_model="BAAI/bge-small-en-v1.5",
+        gen_model="gemini-3.5-flash-lite",
+        docs_dir=tmp_path / "docs",
+        index_path=tmp_path / "missing_index.json",
+        cache_path=tmp_path / "embed_cache.json",
+    )
+    service = WebService(settings)
+    health = service.health()
+    assert health["index_loaded"] is False
+    assert health["chunk_count"] == 0
+
+    status, body = _call(service, "GET", "/api/vault/tree")
+    assert status == 503
+    assert json.loads(body)["error"]["type"] == "IndexNotFound"

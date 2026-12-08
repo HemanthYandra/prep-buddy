@@ -58,7 +58,7 @@ prep_buddy/
 ├── embeddings.py        # fastembed (BAAI/bge-small-en-v1.5) or google-genai (gemini-embedding-001) + PREP_BUDDY_FAKE=1 + embed_cache.json
 ├── search.py            # index.json load/save + numpy cosine similarity
 ├── retriever.py         # Hybrid cosine + IDF/filename boost + small-file sibling expansion (top_k=10, threshold=0.25)
-├── generator.py         # google-genai gemini-3.5-flash-lite (503 fallback to gemini-2.5-flash) + plain-text Big-O + fake mode
+├── generator.py         # google-genai gemini-3.5-flash-lite (503/429/404 fallback to gemini-3.5-flash) + plain-text Big-O + fake mode
 ├── evaluator.py         # Golden eval runner for evals/golden.jsonl + --debug diagnostics
 └── cli.py               # Typer + Rich CLI (prep index, prep ask, prep eval)
 

@@ -215,5 +215,35 @@ def test_prep_quiz_interactive_and_error_cases(monkeypatch, tmp_path: Path) -> N
     assert "Verdict:" not in res_quit.output
 
 
+def test_prep_web_help_and_server_invocation(monkeypatch) -> None:
+    from unittest.mock import MagicMock
+
+    res_help = runner.invoke(app, ["web", "--help"])
+    assert res_help.exit_code == 0
+    assert "--host" in res_help.output
+    assert "--port" in res_help.output
+    assert "--open" in res_help.output
+
+    mock_server = MagicMock()
+    mock_server.serve_forever.side_effect = KeyboardInterrupt()
+    called: dict[str, object] = {}
+
+    def fake_create_server(service, host: str, port: int):
+        called["host"] = host
+        called["port"] = port
+        return mock_server
+
+    opened: list[str] = []
+    monkeypatch.setattr("prep_buddy.cli.create_server", fake_create_server)
+    monkeypatch.setattr("prep_buddy.cli.webbrowser.open", lambda url: opened.append(url))
+
+    res_run = runner.invoke(app, ["web", "--host", "127.0.0.1", "--port", "8123", "--open"])
+    assert res_run.exit_code == 0, res_run.output
+    assert called == {"host": "127.0.0.1", "port": 8123}
+    assert opened == ["http://127.0.0.1:8123"]
+    mock_server.server_close.assert_called_once()
+
+
+
 
 

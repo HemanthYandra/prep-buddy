@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prep Buddy — Grounded DSA Prep</title>
+  <style>
+    :root {
+      --bg: #0b0b0d;
+      --surface: #131317;
+      --surface-2: #1a1a20;
+      --border: #272730;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --amber: #f59e0b;
+      --orange: #fb923c;
+      --green: #34d399;
+      --red: #f87171;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      background: #0e0e11;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.1rem; }
+    .brand span.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--amber); display: inline-block; }
+    .pill {
+      font-size: 0.8rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+    }
+    nav.tabs {
+      display: flex;
+      gap: 8px;
+      padding: 14px 24px 0;
+      border-bottom: 1px solid var(--border);
+      background: #0e0e11;
+    }
+    nav.tabs button {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 10px 16px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+    nav.tabs button.active {
+      color: var(--amber);
+      border-bottom-color: var(--amber);
+    }
+    main { max-width: 1080px; margin: 24px auto; padding: 0 20px 48px; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    input, textarea {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: var(--sans);
+      font-size: 0.95rem;
+    }
+    input:focus, textarea:focus { outline: none; border-color: var(--amber); }
+    button.primary {
+      background: linear-gradient(135deg, var(--amber), var(--orange));
+      color: #0b0b0d;
+      font-weight: 700;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      cursor: pointer;
+    }
+    button.primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .badge {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+    .badge.ok { color: var(--green); border-color: rgba(52, 211, 153, 0.35); }
+    .badge.warn { color: var(--amber); border-color: rgba(245, 158, 11, 0.35); }
+    .badge.err { color: var(--red); border-color: rgba(248, 113, 113, 0.35); }
+    .cite {
+      display: inline-block;
+      margin: 4px 6px 0 0;
+      padding: 4px 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.82rem;
+      color: var(--orange);
+    }
+    pre {
+      background: #09090b;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.85rem;
+    }
+    code { font-family: var(--mono); color: #fbbf24; }
+    pre code { color: #e5e7eb; }
+    .tok-kw { color: #fb923c; font-weight: 600; }
+    .tok-str { color: #34d399; }
+    .tok-cmt { color: #6b7280; font-style: italic; }
+    .vault-grid { display: grid; grid-template-columns: 300px 1fr; gap: 16px; }
+    @media (max-width: 780px) { .vault-grid { grid-template-columns: 1fr; } }
+    .vault-list { max-height: 70vh; overflow-y: auto; }
+    .folder-title {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--amber);
+      margin: 12px 0 6px;
+    }
+    .note-btn {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      color: var(--text);
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 6px 8px;
+      cursor: pointer;
+      font-size: 0.86rem;
+    }
+    .note-btn:hover, .note-btn.selected {
+      background: var(--surface-2);
+      border-color: var(--amber);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="dot"></span> Prep Buddy</div>
+    <div id="health-pill" class="pill">Checking index...</div>
+  </header>
+
+  <nav class="tabs">
+    <button class="active" data-tab="ask">Ask</button>
+    <button data-tab="quiz">Quiz</button>
+    <button data-tab="vault">Vault Browser</button>
+  </nav>
+
+  <main>
+    <section id="tab-ask" class="panel active">
+      <div class="card">
+        <div class="row">
+          <input id="ask-question" type="text" placeholder="Ask a DSA question from your notes..." style="flex: 2; min-width: 240px;" />
+          <input id="ask-topic" type="text" placeholder="Optional topic filter (e.g. Strings)" style="flex: 1; min-width: 160px;" />
+          <button id="ask-btn" class="primary">Ask</button>
+        </div>
+      </div>
+      <div id="ask-result"></div>
+    </section>
+
+    <section id="tab-quiz" class="panel">
+      <div class="card">
+        <div class="row">
+          <input id="quiz-topic" type="text" placeholder="Optional topic filter (e.g. Patterns, Strings)" style="flex: 1; min-width: 200px;" />
+          <button id="quiz-gen-btn" class="primary">Generate Question</button>
+        </div>
+      </div>
+      <div id="quiz-stage"></div>
+    </section>
+
+    <section id="tab-vault" class="panel">
+      <div class="vault-grid">
+        <div class="card vault-list" id="vault-tree">Loading vault...</div>
+        <div class="card" id="vault-detail">Select a note from the left to inspect its sections.</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function esc(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function highlightCode(code) {
+      let out = esc(code);
+      out = out.replace(/(\/\/[^\n]*|#[^\n]*)/g, '<span class="tok-cmt">$1</span>');
+      out = out.replace(/("(?:[^"\\]|\\.)*")/g, '<span class="tok-str">$1</span>');
+      out = out.replace(/\b(public|static|class|int|long|boolean|void|return|if|else|for|while|def|import|from)\b/g, '<span class="tok-kw">$1</span>');
+      return out;
+    }
+
+    function renderMarkdown(text) {
+      const parts = String(text).split(/```[a-zA-Z0-9_-]*\n([\s\S]*?)```/g);
+      let html = "";
+      for (let i = 0; i < parts.length; i++) {
+        if (i % 2 === 1) {
+          html += `<pre><code>${highlightCode(parts[i])}</code></pre>`;
+        } else {
+          let block = esc(parts[i]);
+          block = block.replace(/`([^`]+)`/g, "<code>$1</code>");
+          block = block.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+          block = block.replace(/\n/g, "<br/>");
+          html += `<div>${block}</div>`;
+        }
+      }
+      return html;
+    }
+
+    document.querySelectorAll("nav.tabs button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll("main .panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+        if (btn.dataset.tab === "vault") loadVaultTree();
+      });
+    });
+
+    async function loadHealth() {
+      const res = await fetch("/api/health");
+      const data = await res.json();
+      const pill = document.getElementById("health-pill");
+      pill.textContent = data.index_loaded ? `Index ready (${data.chunk_count} chunks)` : "Index missing — run prep index";
+    }
+
+    document.getElementById("ask-btn").addEventListener("click", async () => {
+      const question = document.getElementById("ask-question").value.trim();
+      const topic = document.getElementById("ask-topic").value.trim() || null;
+      const box = document.getElementById("ask-result");
+      box.innerHTML = '<div class="card">Searching notes and generating answer...</div>';
+      const res = await fetch("/api/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question, topic }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        box.innerHTML = `<div class="card"><span class="badge err">${esc(data.error?.type || "Error")}</span> <p>${esc(data.error?.message || "Request failed")}</p></div>`;
+        return;
+      }
+      const badgeCls = data.status === "answered" ? "ok" : "warn";
+      const cites = (data.citations || []).map((c) => `<span class="cite">${esc(c.doc_file)} · ${esc(c.heading)}</span>`).join("");
+      const previews = (data.chunks || []).map((ch) => `<details style="margin-top:8px;"><summary style="cursor:pointer;color:var(--muted);">${esc(ch.rel_path)} — ${esc(ch.heading)} (score ${ch.score})</summary><div style="margin-top:6px;">${renderMarkdown(ch.text)}</div></details>`).join("");
+      box.innerHTML = `<div class="card"><span class="badge ${badgeCls}">${esc(data.status)}</span><div style="margin-top:10px;">${renderMarkdown(data.answer)}</div><div style="margin-top:10px;">${cites}</div>${previews}</div>`;
+    });
+
+    let activeQuiz = null;
+    document.getElementById("quiz-gen-btn").addEventListener("click", async () => {
+      const topic = document.getElementById("quiz-topic").value.trim() || null;
+      const stage = document.getElementById("quiz-stage");
+      stage.innerHTML = '<div class="card">Generating question...</div>';
+      const res = await fetch("/api/quiz/question", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        stage.innerHTML = `<div class="card"><span class="badge err">${esc(data.error?.type || "Error")}</span> <p>${esc(data.error?.message || "Failed")}</p></div>`;
+        return;
+      }
+      activeQuiz = data;
+      stage.innerHTML = `
+        <div class="card">
+          <div class="cite">${esc(data.rel_path)} · ${esc(data.heading)}</div>
+          <h3 style="margin:10px 0;">${esc(data.question)}</h3>
+          <textarea id="quiz-answer" rows="4" placeholder="Type your answer..."></textarea>
+          <div style="margin-top:10px;"><button id="quiz-eval-btn" class="primary">Submit Answer</button></div>
+        </div>
+        <div id="quiz-feedback"></div>
+      `;
+      document.getElementById("quiz-eval-btn").addEventListener("click", async () => {
+        const user_answer = document.getElementById("quiz-answer").value;
+        const fb = document.getElementById("quiz-feedback");
+        fb.innerHTML = '<div class="card">Evaluating answer...</div>';
+        const evRes = await fetch("/api/quiz/evaluate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chunk_hash: activeQuiz.chunk_hash, question: activeQuiz.question, user_answer }),
+        });
+        const ev = await evRes.json();
+        const cls = ev.verdict === "Correct" ? "ok" : (ev.verdict === "Partially Correct" ? "warn" : "err");
+        fb.innerHTML = `
+          <div class="card">
+            <span class="badge ${cls}">${esc(ev.verdict)}</span>
+            <p><strong>Covered:</strong> ${esc((ev.covered_points || []).join(", ") || "None")}</p>
+            <p><strong>Missed:</strong> ${esc((ev.missed_points || []).join(", ") || "None")}</p>
+            <p><strong>Reference Answer:</strong></p>
+            ${renderMarkdown(ev.reference_answer || "")}
+            <div style="margin-top:10px;"><span class="cite">${esc(ev.doc_file)} · ${esc(ev.heading)}</span></div>
+          </div>
+        `;
+      });
+    });
+
+    let vaultLoaded = false;
+    async function loadVaultTree() {
+      if (vaultLoaded) return;
+      const treeEl = document.getElementById("vault-tree");
+      const res = await fetch("/api/vault/tree");
+      const data = await res.json();
+      if (!res.ok) {
+        treeEl.innerHTML = `<span class="badge err">${esc(data.error?.message || "Index missing")}</span>`;
+        return;
+      }
+      vaultLoaded = true;
+      const byFolder = {};
+      for (const n of data.notes) {
+        if (!byFolder[n.folder]) byFolder[n.folder] = [];
+        byFolder[n.folder].push(n);
+      }
+      treeEl.innerHTML = Object.keys(byFolder).sort().map((folder) => {
+        const items = byFolder[folder].map((n) => `<button class="note-btn" data-rel="${esc(n.rel_path)}">${esc(n.doc_file)} <span style="color:var(--muted)">(${n.chunk_count})</span></button>`).join("");
+        return `<div class="folder-title">${esc(folder)}</div>${items}`;
+      }).join("");
+
+      treeEl.querySelectorAll(".note-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          treeEl.querySelectorAll(".note-btn").forEach((b) => b.classList.remove("selected"));
+          btn.classList.add("selected");
+          const detail = document.getElementById("vault-detail");
+          const r = await fetch(`/api/vault/file?rel_path=${encodeURIComponent(btn.dataset.rel)}`);
+          const note = await r.json();
+          detail.innerHTML = `<h3>${esc(note.doc_file)}</h3><div class="cite">${esc(note.rel_path)}</div>` +
+            note.chunks.map((c) => `<div style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px;"><h4 style="color:var(--amber);margin:0 0 6px;">${esc(c.heading)}</h4>${renderMarkdown(c.text)}</div>`).join("");
+        });
+      });
+    }
+
+    loadHealth();
+  </script>
+</body>
+</html>

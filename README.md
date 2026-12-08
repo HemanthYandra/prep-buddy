@@ -44,6 +44,12 @@ uv run prep quiz --topic "Strings" --questions 3 --seed 42
 ```
 Selects chunks from `index.json` (optionally filtered by `--topic` across filename, relative path, or heading, and reproducibly sampled with `--seed`), asks a grounded DSA interview question, prompts for your answer (enter `quit` or `exit` to stop early), and grades your response strictly against the source note with verdict (`Correct`, `Partially Correct`, or `Incorrect`), covered vs. missed points, reference answer, and exact citation.
 
+### Launch local web UI
+```bash
+uv run prep web --host 127.0.0.1 --port 8000 --open
+```
+Starts a local web server serving a matte-black / warm-amber dark-mode UI with three tabs: **Ask** (grounded Q&A + citations + chunk previews), **Quiz** (topic-filtered active-recall practice), and **Vault Browser** (browse the nested `docs/` folder hierarchy and inspect note sections).
+
 ### Run offline tests
 ```bash
 PREP_BUDDY_FAKE=1 uv run pytest -q
