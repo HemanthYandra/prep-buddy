@@ -74,7 +74,7 @@ def _lexical_boost(
 
     boost = min(0.32, filename_matches * 0.16)
     boost += min(0.12, heading_matches * 0.06)
-    boost += min(0.24, rare_matches * 0.08)
+    boost += min(0.30, rare_matches * 0.10)
     boost += min(0.06, common_matches * 0.02)
 
     if body_matches or filename_matches or heading_matches:

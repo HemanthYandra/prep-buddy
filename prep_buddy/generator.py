@@ -156,8 +156,13 @@ class AnswerGenerator:
                     )
                 raise
 
-    def generate(self, question: str, hits: list[SearchHit]) -> AskResponse:
-        """Generate a grounded AskResponse from retrieved hits."""
+    def generate(
+        self,
+        question: str,
+        hits: list[SearchHit],
+        history: list[dict[str, str]] | None = None,
+    ) -> AskResponse:
+        """Generate a grounded AskResponse from retrieved hits (and optional recent history)."""
         if not hits:
             return AskResponse(
                 status="not_found",
@@ -194,7 +199,15 @@ class AnswerGenerator:
                 f"{_escape_doc_chunk_tags(h.chunk.text)}\n</doc_chunk>"
                 for h in hits
             )
-            prompt = f"Question: {question}\n\nRetrieved Notes:\n{context_blocks}"
+            history_block = ""
+            if history:
+                recent = history[-4:]
+                turns_text = "\n".join(
+                    f"{t.get('role', 'user')}: {_escape_doc_chunk_tags(str(t.get('content', '')))}"
+                    for t in recent
+                )
+                history_block = f"Conversation History:\n<conversation_history>\n{turns_text}\n</conversation_history>\n\n"
+            prompt = f"{history_block}Question: {question}\n\nRetrieved Notes:\n{context_blocks}"
 
             from google.genai import types
 

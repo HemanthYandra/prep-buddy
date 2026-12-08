@@ -8,6 +8,7 @@ import webbrowser
 import typer
 from rich.console import Console
 
+from prep_buddy.chat import ChatSession
 from prep_buddy.config import Settings, load_settings
 from prep_buddy.embeddings import Embedder
 from prep_buddy.evaluator import load_golden_cases, run_evaluation
@@ -207,3 +208,68 @@ def web_cmd(
         console.print("\n[yellow]Shutting down Prep Buddy Web UI.[/yellow]")
     finally:
         server.server_close()
+
+
+@app.command("chat")
+def chat_cmd(
+    topic: str | None = typer.Option(
+        None, "--topic", help="Optional topic filter (filename, path, or heading)."
+    ),
+) -> None:
+    """Start an interactive multi-turn DSA study chat REPL."""
+    settings = load_settings()
+    try:
+        IndexStore.load(settings.index_path)
+    except Exception as exc:
+        console.print(f"[red]Chat failed: {type(exc).__name__}: {exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    session = ChatSession(settings, topic=topic)
+    console.print(
+        "[bold cyan]Prep Buddy Chat[/bold cyan] "
+        "(commands: [yellow]/topic <str>[/yellow], [yellow]/clear[/yellow], [yellow]quit[/yellow])"
+    )
+    if session.topic:
+        console.print(f"[dim]Active topic filter: {session.topic}[/dim]")
+
+    while True:
+        try:
+            line = typer.prompt("You", default="", show_default=False)
+        except (EOFError, KeyboardInterrupt, typer.Abort):
+            console.print("\n[yellow]Chat ended.[/yellow]")
+            return
+
+        text = line.strip()
+        if not text:
+            continue
+        if text.lower() in {"quit", "exit"}:
+            console.print("[yellow]Chat ended.[/yellow]")
+            return
+        if text.lower() == "/clear":
+            session.clear()
+            console.print("[green]Conversation history cleared.[/green]")
+            continue
+        if text.lower() == "/topic" or text.lower().startswith("/topic "):
+            arg = text[6:].strip()
+            session.set_topic(arg or None)
+            if session.topic:
+                console.print(f"[green]Topic filter set to '{session.topic}'.[/green]")
+            else:
+                console.print("[green]Topic filter cleared.[/green]")
+            continue
+
+        with status_console.status("[cyan]Thinking...[/cyan]"):
+            resp = session.send(text)
+
+        if resp.status == "error":
+            err = resp.error or {"type": "Error", "message": "Request failed."}
+            console.print(f"[red]{err['type']}: {err['message']}[/red]")
+            continue
+
+        if resp.status == "not_found":
+            console.print(f"[yellow]{resp.answer}[/yellow]")
+            continue
+
+        console.print(f"\n[bold]Prep Buddy:[/bold] {resp.answer}")
+        cites = ", ".join(f"{c['doc_file']} ({c['heading']})" for c in resp.citations)
+        console.print(f"[dim]Citations: {cites}[/dim]\n")

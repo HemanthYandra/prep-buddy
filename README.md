@@ -45,11 +45,18 @@ uv run prep quiz --topic "Strings" --questions 3 --seed 42
 ```
 Selects chunks from `index.json` (optionally filtered by `--topic` across filename, relative path, or heading, and reproducibly sampled with `--seed`), asks a grounded DSA interview question, prompts for your answer (enter `quit` or `exit` to stop early), and grades your response strictly against the source note with verdict (`Correct`, `Partially Correct`, or `Incorrect`), covered vs. missed points, reference answer, and exact citation.
 
+### Run multi-turn chat REPL
+```bash
+uv run prep chat
+uv run prep chat --topic "Strings"
+```
+Starts an interactive multi-turn Q&A session that carries recent turn context into follow-up retrieval and generation. Supports `/topic <str>` (or `/topic` to clear), `/clear` (reset history), and `quit` / `exit`.
+
 ### Launch local web UI
 ```bash
 uv run prep web --host 127.0.0.1 --port 8000 --open
 ```
-Starts a local web server serving a matte-black / warm-amber dark-mode UI with three tabs: **Ask** (grounded Q&A + citations + chunk previews), **Quiz** (topic-filtered active-recall practice), and **Vault Browser** (browse the nested `docs/` folder hierarchy and inspect note sections).
+Starts a local web server serving a matte-black / warm-amber dark-mode UI with three tabs: **Ask** (multi-turn grounded Q&A thread + **Clear Thread** + citations + chunk previews), **Quiz** (topic-filtered active-recall practice), and **Vault Browser** (browse the nested `docs/` folder hierarchy and inspect note sections), plus a header **Re-index** button.
 
 ### Run offline tests
 ```bash

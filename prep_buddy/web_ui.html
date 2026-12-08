@@ -191,14 +191,15 @@
 
   <main>
     <section id="tab-ask" class="panel active">
+      <div id="ask-thread"></div>
       <div class="card">
         <div class="row">
-          <input id="ask-question" type="text" placeholder="Ask a DSA question from your notes..." style="flex: 2; min-width: 240px;" />
+          <input id="ask-question" type="text" placeholder="Ask a DSA question or follow-up from your notes..." style="flex: 2; min-width: 240px;" />
           <input id="ask-topic" type="text" placeholder="Optional topic filter (e.g. Strings)" style="flex: 1; min-width: 160px;" />
           <button id="ask-btn" class="primary">Ask</button>
+          <button id="clear-thread-btn" class="ghost" style="border-radius: 8px; padding: 10px 14px;">Clear Thread</button>
         </div>
       </div>
-      <div id="ask-result"></div>
     </section>
 
     <section id="tab-quiz" class="panel">
@@ -293,25 +294,47 @@
       }
     });
 
+    let chatHistory = [];
+
+    function appendThreadCard(html) {
+      const thread = document.getElementById("ask-thread");
+      const el = document.createElement("div");
+      el.className = "card";
+      el.innerHTML = html;
+      thread.appendChild(el);
+      return el;
+    }
+
+    document.getElementById("clear-thread-btn").addEventListener("click", () => {
+      chatHistory = [];
+      document.getElementById("ask-thread").innerHTML = "";
+    });
+
     document.getElementById("ask-btn").addEventListener("click", async () => {
-      const question = document.getElementById("ask-question").value.trim();
+      const qInput = document.getElementById("ask-question");
+      const message = qInput.value.trim();
       const topic = document.getElementById("ask-topic").value.trim() || null;
-      const box = document.getElementById("ask-result");
-      box.innerHTML = '<div class="card">Searching notes and generating answer...</div>';
-      const res = await fetch("/api/ask", {
+      if (!message) return;
+
+      appendThreadCard(`<div style="color:var(--amber);font-weight:700;font-size:0.82rem;">You</div><div style="margin-top:4px;">${esc(message)}</div>`);
+      qInput.value = "";
+      const pending = appendThreadCard("Searching notes and generating answer...");
+
+      const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, topic }),
+        body: JSON.stringify({ message, history: chatHistory, topic }),
       });
       const data = await res.json();
       if (!res.ok) {
-        box.innerHTML = `<div class="card"><span class="badge err">${esc(data.error?.type || "Error")}</span> <p>${esc(data.error?.message || "Request failed")}</p></div>`;
+        pending.innerHTML = `<span class="badge err">${esc(data.error?.type || "Error")}</span> <p>${esc(data.error?.message || "Request failed")}</p>`;
         return;
       }
+      chatHistory = data.history || chatHistory;
       const badgeCls = data.status === "answered" ? "ok" : "warn";
       const cites = (data.citations || []).map((c) => `<span class="cite">${esc(c.doc_file)} · ${esc(c.heading)}</span>`).join("");
       const previews = (data.chunks || []).map((ch) => `<details style="margin-top:8px;"><summary style="cursor:pointer;color:var(--muted);">${esc(ch.rel_path)} — ${esc(ch.heading)} (score ${ch.score})</summary><div style="margin-top:6px;">${renderMarkdown(ch.text)}</div></details>`).join("");
-      box.innerHTML = `<div class="card"><span class="badge ${badgeCls}">${esc(data.status)}</span><div style="margin-top:10px;">${renderMarkdown(data.answer)}</div><div style="margin-top:10px;">${cites}</div>${previews}</div>`;
+      pending.innerHTML = `<div style="display:flex;align-items:center;gap:8px;"><strong style="color:var(--orange);font-size:0.82rem;">Prep Buddy</strong><span class="badge ${badgeCls}">${esc(data.status)}</span></div><div style="margin-top:10px;">${renderMarkdown(data.answer)}</div><div style="margin-top:10px;">${cites}</div>${previews}`;
     });
 
     let activeQuiz = null;

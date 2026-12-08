@@ -265,6 +265,41 @@ def test_prep_index_changed_prints_diff_summary(monkeypatch, tmp_path: Path) -> 
     assert "unchanged=1" in res.output
 
 
+def test_prep_chat_repl_commands_and_missing_index(monkeypatch, tmp_path: Path) -> None:
+    docs_dir = tmp_path / "docs"
+    strings_dir = docs_dir / "01. Intermediate Module" / "04. Strings"
+    strings_dir.mkdir(parents=True)
+    (strings_dir / "Concept - Strings & Immutability.md").write_text(
+        "# Strings\n\n## String Immutability\n"
+        "Java String objects are immutable; use StringBuilder or char[] inside loops.\n",
+        encoding="utf-8",
+    )
+
+    monkeypatch.setenv("PREP_BUDDY_FAKE", "1")
+    monkeypatch.setenv("PREP_BUDDY_DOCS_DIR", str(docs_dir))
+    monkeypatch.setenv("PREP_BUDDY_INDEX_PATH", str(tmp_path / "index.json"))
+    monkeypatch.setenv("PREP_BUDDY_CACHE_PATH", str(tmp_path / "embed_cache.json"))
+
+    # Missing index -> exit 1
+    res_missing = runner.invoke(app, ["chat"])
+    assert res_missing.exit_code == 1
+    assert "prep index" in res_missing.output.lower()
+
+    assert runner.invoke(app, ["index"]).exit_code == 0
+
+    res = runner.invoke(
+        app,
+        ["chat"],
+        input="Why use StringBuilder?\n/topic Strings\n/clear\n/topic\nquit\n",
+    )
+    assert res.exit_code == 0, res.output
+    assert "Concept - Strings & Immutability.md" in res.output
+    assert "Topic filter set to 'Strings'" in res.output
+    assert "Conversation history cleared" in res.output
+    assert "Topic filter cleared" in res.output
+
+
+
 
 
 

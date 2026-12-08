@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from prep_buddy.chat import ChatEngine, ChatTurn
 from prep_buddy.config import Settings
 from prep_buddy.embeddings import Embedder
 from prep_buddy.generator import AnswerGenerator
@@ -215,6 +216,33 @@ class WebService:
             raise WebServiceError(HTTPStatus.BAD_GATEWAY, type(exc).__name__, str(exc)) from exc
         return {"status": "ok", **summary.to_dict()}
 
+    def chat(
+        self,
+        message: str,
+        history: list[dict[str, object]] | None = None,
+        topic: str | None = None,
+    ) -> dict[str, object]:
+        turns = [ChatTurn.from_dict(t) for t in (history or []) if isinstance(t, dict)]
+        resp = ChatEngine(self.settings).reply(message, history=turns, topic=topic)
+        if resp.status == "error":
+            err = resp.error or {"type": "ChatError", "message": "Chat request failed."}
+            etype = err["type"]
+            code = (
+                HTTPStatus.BAD_REQUEST
+                if etype == "ValidationError"
+                else (
+                    HTTPStatus.NOT_FOUND
+                    if etype == "TopicNotFound"
+                    else (
+                        HTTPStatus.SERVICE_UNAVAILABLE
+                        if etype == "FileNotFoundError"
+                        else HTTPStatus.BAD_GATEWAY
+                    )
+                )
+            )
+            raise WebServiceError(code, etype, err["message"])
+        return resp.to_dict()
+
 
 def dispatch_request(
     service: WebService,
@@ -304,6 +332,19 @@ def dispatch_request(
             if parsed.path == "/api/index/reindex":
                 changed_only = bool(data.get("changed_only", True))
                 res = service.reindex(changed_only=changed_only)
+                return (
+                    HTTPStatus.OK,
+                    "application/json; charset=utf-8",
+                    json.dumps(res).encode("utf-8"),
+                )
+            if parsed.path == "/api/chat":
+                raw_hist = data.get("history")
+                hist = raw_hist if isinstance(raw_hist, list) else []
+                res = service.chat(
+                    message=str(data.get("message", "")),
+                    history=hist,
+                    topic=str(data["topic"]) if data.get("topic") else None,
+                )
                 return (
                     HTTPStatus.OK,
                     "application/json; charset=utf-8",

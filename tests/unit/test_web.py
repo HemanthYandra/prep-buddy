@@ -227,3 +227,52 @@ def test_web_reindex_endpoint_and_ui_button(tmp_path: Path) -> None:
     rel_paths = {n["rel_path"] for n in json.loads(tree_body)["notes"]}
     assert "Patterns/Pattern - Two Pointers.md" in rel_paths
 
+
+def test_web_chat_multi_turn_endpoint_and_ui_clear_thread(tmp_path: Path) -> None:
+    settings = _build_test_settings(tmp_path)
+    service = WebService(settings)
+
+    status, html = _call(service, "GET", "/")
+    assert status == 200
+    assert "Clear Thread" in html
+    assert "/api/chat" in html
+
+    # Turn 1 via /api/chat
+    status, body = _call(
+        service,
+        "POST",
+        "/api/chat",
+        {"message": "Why use StringBuilder when String is immutable?", "history": [], "topic": "Strings"},
+    )
+    assert status == 200
+    r1 = json.loads(body)
+    assert r1["status"] == "answered"
+    assert len(r1["history"]) == 2
+    assert r1["citations"][0]["doc_file"] == "Concept - Strings & Immutability.md"
+
+    # Turn 2 follow-up via /api/chat passing history
+    status, body = _call(
+        service,
+        "POST",
+        "/api/chat",
+        {"message": "What about char[] in it?", "history": r1["history"], "topic": "Strings"},
+    )
+    assert status == 200
+    r2 = json.loads(body)
+    assert r2["status"] == "answered"
+    assert len(r2["history"]) == 4
+
+    # Empty message -> 400
+    status, _ = _call(service, "POST", "/api/chat", {"message": "  ", "history": []})
+    assert status == 400
+
+    # Existing /api/ask remains intact
+    status, body = _call(
+        service,
+        "POST",
+        "/api/ask",
+        {"question": "Why use StringBuilder when String is immutable?"},
+    )
+    assert status == 200
+    assert json.loads(body)["status"] == "answered"
+
