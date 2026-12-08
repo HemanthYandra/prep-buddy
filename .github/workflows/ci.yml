@@ -21,4 +21,6 @@ jobs:
       - name: Run offline test suite
         env:
           PREP_BUDDY_FAKE: "1"
+          NO_COLOR: "1"
+          TERM: "dumb"
         run: uv run pytest -q
