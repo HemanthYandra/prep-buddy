@@ -8,11 +8,11 @@ import webbrowser
 import typer
 from rich.console import Console
 
-from prep_buddy.chunker import chunk_directory
 from prep_buddy.config import Settings, load_settings
 from prep_buddy.embeddings import Embedder
 from prep_buddy.evaluator import load_golden_cases, run_evaluation
 from prep_buddy.generator import AnswerGenerator, AskResponse
+from prep_buddy.indexer import index_vault
 from prep_buddy.quiz import QuizEngine, filter_chunks_by_topic, select_quiz_chunks
 from prep_buddy.retriever import hybrid_search
 from prep_buddy.search import IndexStore
@@ -57,30 +57,21 @@ def answer_question(question: str, settings: Settings) -> AskResponse:
 
 
 @app.command("index")
-def index_cmd() -> None:
+def index_cmd(
+    changed: bool = typer.Option(
+        False, "--changed", help="Only re-index added, modified, or removed Markdown files."
+    ),
+) -> None:
     """Build or update the search index from docs/."""
     settings = load_settings()
     try:
-        chunks, chunk_stats = chunk_directory(settings.docs_dir)
-        embedder = Embedder(settings)
-        embed_inputs = [f"{c.doc_file}\n{c.heading}\n{c.text}" for c in chunks]
-        hashes = [c.content_hash for c in chunks]
-        vectors, cache_stats = embedder.embed_with_cache(embed_inputs, hashes)
-
-        model_tag = (
-            "fake"
-            if settings.fake_mode
-            else f"{settings.embed_provider}:{settings.embed_model}"
-        )
-        store = IndexStore(embed_model=model_tag, chunks=chunks, vectors=vectors)
-        store.save(settings.index_path)
-
-        skipped = chunk_stats["skipped_files"]
+        summary = index_vault(settings, changed_only=changed)
         console.print(
-            f"[green]Indexed {chunk_stats['indexed_files']} files "
-            f"({chunk_stats['total_chunks']} chunks).[/green] "
-            f"Skipped {len(skipped)} deprecated file(s). "
-            f"Cache: {cache_stats['hits']} hits, {cache_stats['misses']} misses."
+            f"[green]Indexed {summary.total_chunks} chunks[/green] "
+            f"(added={summary.added}, modified={summary.modified}, "
+            f"removed={summary.removed}, unchanged={summary.unchanged}, "
+            f"skipped_deprecated={summary.skipped_deprecated}). "
+            f"Cache: {summary.cache_hits} hits, {summary.cache_misses} misses."
         )
     except Exception as exc:
         console.print(f"[red]Index failed: {type(exc).__name__}: {exc}[/red]")

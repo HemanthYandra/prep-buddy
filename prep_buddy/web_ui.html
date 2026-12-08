@@ -46,6 +46,19 @@
       background: var(--surface);
       color: var(--muted);
     }
+    .header-actions { display: flex; align-items: center; gap: 10px; }
+    button.ghost {
+      background: var(--surface-2);
+      color: var(--amber);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.ghost:hover { border-color: var(--amber); }
+    button.ghost:disabled { opacity: 0.55; cursor: not-allowed; }
     nav.tabs {
       display: flex;
       gap: 8px;
@@ -164,7 +177,10 @@
 <body>
   <header>
     <div class="brand"><span class="dot"></span> Prep Buddy</div>
-    <div id="health-pill" class="pill">Checking index...</div>
+    <div class="header-actions">
+      <div id="health-pill" class="pill">Checking index...</div>
+      <button id="reindex-btn" class="ghost" title="Re-index changed notes">Re-index</button>
+    </div>
   </header>
 
   <nav class="tabs">
@@ -249,6 +265,33 @@
       const pill = document.getElementById("health-pill");
       pill.textContent = data.index_loaded ? `Index ready (${data.chunk_count} chunks)` : "Index missing — run prep index";
     }
+
+    document.getElementById("reindex-btn").addEventListener("click", async () => {
+      const btn = document.getElementById("reindex-btn");
+      const pill = document.getElementById("health-pill");
+      btn.disabled = true;
+      btn.textContent = "Re-indexing...";
+      try {
+        const res = await fetch("/api/index/reindex", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ changed_only: true }),
+        });
+        const data = await res.json();
+        if (res.ok) {
+          pill.textContent = `Index ready (${data.total_chunks} chunks)`;
+          vaultLoaded = false;
+          if (document.getElementById("tab-vault").classList.contains("active")) {
+            await loadVaultTree();
+          }
+        } else {
+          pill.textContent = `Re-index error: ${data.error?.message || "Failed"}`;
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Re-index";
+      }
+    });
 
     document.getElementById("ask-btn").addEventListener("click", async () => {
       const question = document.getElementById("ask-question").value.trim();

@@ -244,6 +244,28 @@ def test_prep_web_help_and_server_invocation(monkeypatch) -> None:
     mock_server.server_close.assert_called_once()
 
 
+def test_prep_index_changed_prints_diff_summary(monkeypatch, tmp_path: Path) -> None:
+    docs_dir = tmp_path / "docs"
+    docs_dir.mkdir()
+    (docs_dir / "a.md").write_text("# A\n## H1\nAlpha.\n", encoding="utf-8")
+
+    monkeypatch.setenv("PREP_BUDDY_FAKE", "1")
+    monkeypatch.setenv("PREP_BUDDY_DOCS_DIR", str(docs_dir))
+    monkeypatch.setenv("PREP_BUDDY_INDEX_PATH", str(tmp_path / "index.json"))
+    monkeypatch.setenv("PREP_BUDDY_CACHE_PATH", str(tmp_path / "embed_cache.json"))
+
+    assert runner.invoke(app, ["index"]).exit_code == 0
+
+    (docs_dir / "b.md").write_text("# B\n## H2\nBeta.\n", encoding="utf-8")
+    res = runner.invoke(app, ["index", "--changed"])
+    assert res.exit_code == 0, res.output
+    assert "added=1" in res.output
+    assert "modified=0" in res.output
+    assert "removed=0" in res.output
+    assert "unchanged=1" in res.output
+
+
+
 
 
 

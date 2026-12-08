@@ -186,3 +186,44 @@ def test_web_service_reports_missing_index_cleanly(tmp_path: Path) -> None:
     status, body = _call(service, "GET", "/api/vault/tree")
     assert status == 503
     assert json.loads(body)["error"]["type"] == "IndexNotFound"
+
+
+def test_web_reindex_endpoint_and_ui_button(tmp_path: Path) -> None:
+    settings = _build_test_settings(tmp_path)
+    service = WebService(settings)
+
+    # UI contains Re-index button
+    status, html = _call(service, "GET", "/")
+    assert status == 200
+    assert "Re-index" in html
+    assert "/api/index/reindex" in html
+
+    # Initial full reindex to populate file_meta
+    status, body = _call(service, "POST", "/api/index/reindex", {"changed_only": False})
+    assert status == 200
+    res_full = json.loads(body)
+    assert res_full["status"] == "ok"
+    assert res_full["total_chunks"] == 2
+
+    # Add a new note in docs/ and call incremental reindex (default changed_only: True)
+    new_note = settings.docs_dir / "Patterns" / "Pattern - Two Pointers.md"
+    new_note.write_text("# Two Pointers\n\n## Idea\nLeft and right pointers.\n", encoding="utf-8")
+
+    status, body = _call(service, "POST", "/api/index/reindex", {})
+    assert status == 200
+    res_inc = json.loads(body)
+    assert res_inc["changed_only"] is True
+    assert res_inc["added"] == 1
+    assert res_inc["unchanged"] == 2
+    assert res_inc["total_chunks"] == 3
+
+    # Health and Vault Tree reflect updated index without restarting server
+    status, health_body = _call(service, "GET", "/api/health")
+    assert status == 200
+    assert json.loads(health_body)["chunk_count"] == 3
+
+    status, tree_body = _call(service, "GET", "/api/vault/tree")
+    assert status == 200
+    rel_paths = {n["rel_path"] for n in json.loads(tree_body)["notes"]}
+    assert "Patterns/Pattern - Two Pointers.md" in rel_paths
+

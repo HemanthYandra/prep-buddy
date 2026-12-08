@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -26,6 +26,7 @@ class IndexStore:
     embed_model: str
     chunks: list[DocChunk]
     vectors: list[list[float]]
+    file_meta: dict[str, dict[str, object]] = field(default_factory=dict)
 
     def save(self, index_path: Path) -> None:
         index_path.parent.mkdir(parents=True, exist_ok=True)
@@ -33,6 +34,7 @@ class IndexStore:
             "embed_model": self.embed_model,
             "chunks": [c.to_dict() for c in self.chunks],
             "vectors": self.vectors,
+            "file_meta": self.file_meta,
         }
         index_path.write_text(json.dumps(payload), encoding="utf-8")
 
@@ -48,6 +50,7 @@ class IndexStore:
             embed_model=payload["embed_model"],
             chunks=chunks,
             vectors=payload["vectors"],
+            file_meta=dict(payload.get("file_meta", {})),
         )
 
     def search(

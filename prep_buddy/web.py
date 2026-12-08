@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlparse
 from prep_buddy.config import Settings
 from prep_buddy.embeddings import Embedder
 from prep_buddy.generator import AnswerGenerator
+from prep_buddy.indexer import index_vault
 from prep_buddy.quiz import QuizEngine, QuizQuestion, filter_chunks_by_topic, select_quiz_chunks
 from prep_buddy.retriever import hybrid_search
 from prep_buddy.search import IndexStore
@@ -207,6 +208,13 @@ class WebService:
             "rel_path": chunk.rel_path or chunk.doc_file,
         }
 
+    def reindex(self, changed_only: bool = True) -> dict[str, object]:
+        try:
+            summary = index_vault(self.settings, changed_only=changed_only)
+        except Exception as exc:
+            raise WebServiceError(HTTPStatus.BAD_GATEWAY, type(exc).__name__, str(exc)) from exc
+        return {"status": "ok", **summary.to_dict()}
+
 
 def dispatch_request(
     service: WebService,
@@ -288,6 +296,14 @@ def dispatch_request(
                     question=str(data.get("question", "")),
                     user_answer=str(data.get("user_answer", "")),
                 )
+                return (
+                    HTTPStatus.OK,
+                    "application/json; charset=utf-8",
+                    json.dumps(res).encode("utf-8"),
+                )
+            if parsed.path == "/api/index/reindex":
+                changed_only = bool(data.get("changed_only", True))
+                res = service.reindex(changed_only=changed_only)
                 return (
                     HTTPStatus.OK,
                     "application/json; charset=utf-8",

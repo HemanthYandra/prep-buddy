@@ -19,8 +19,9 @@ A grounded CLI RAG assistant that answers Data Structures and Algorithms (DSA) i
 ### Build or update the index
 ```bash
 uv run prep index
+uv run prep index --changed
 ```
-Scans `docs/`, embeds heading-scoped chunks locally with `fastembed` (`BAAI/bge-small-en-v1.5` by default, or `gemini-embedding-001` when `PREP_BUDDY_EMBED_PROVIDER=gemini`), caches vectors by provider/model + content hash in `embed_cache.json`, and saves chunks + vectors to `index.json`.
+Scans `docs/`, embeds heading-scoped chunks locally with `fastembed` (`BAAI/bge-small-en-v1.5` by default, or `gemini-embedding-001` when `PREP_BUDDY_EMBED_PROVIDER=gemini`), caches vectors by provider/model + content hash in `embed_cache.json`, and saves chunks + vectors + per-file metadata to `index.json`. Passing `--changed` incrementally re-chunks/embeds only added or modified files, prunes deleted/deprecated files, preserves unchanged vectors, and prints `added`, `modified`, `removed`, and `unchanged` counts.
 
 ### Ask a question
 ```bash
