@@ -341,7 +341,7 @@ def test_web_vault_upload_and_split_pane_ui(tmp_path: Path) -> None:
         "localStorage",
         "#141413",
         "#d97757",
-        "780px",
+        "980px",
         "prep_buddy_theme",
         "data-theme",
         "theme-toggle",
@@ -573,4 +573,51 @@ def test_web_vault_section_jump_pills(tmp_path: Path) -> None:
     assert "min-height: 0" in html
     assert "document.documentElement" in html
     assert "vaultListEl.scrollHeight - vaultListEl.clientHeight" in html
+
+
+def test_web_claude_chat_ux(tmp_path: Path) -> None:
+    settings = _build_test_settings(tmp_path)
+    service = WebService(settings)
+
+    status, html = _call(service, "GET", "/")
+    assert status == 200
+    for marker in (
+        "getTimeGreeting",
+        'id="chat-greeting"',
+        "is-empty",
+        '<textarea id="ask-question"',
+        "autoResizeComposer",
+        "composer-card",
+        "composer-toolbar",
+        'id="slash-menu"',
+        "/quiz",
+        "/dryrun",
+        "/intuition",
+        "/scope",
+        'id="scope-picker-btn"',
+        'id="scope-picker"',
+        'id="chat-search"',
+        "Pinned",
+        "chat-menu-btn",
+        "msg-actions",
+        "Regenerate",
+        'id="chat-menu-portal"',
+        "z-index: 999",
+        'id="chat-header"',
+        'id="chat-header-title"',
+        "chats-section",
+    ):
+        assert marker in html
+
+    sidebar_start = html.index('<aside class="sidebar">')
+    sidebar_end = html.index("</aside>")
+    sidebar_html = html[sidebar_start:sidebar_end]
+    assert (
+        sidebar_html.index("Knowledge Base")
+        < sidebar_html.index("Workspace")
+        < sidebar_html.index('id="new-chat-btn"')
+        < sidebar_html.index('id="chats-list"')
+        < sidebar_html.index("Module Filter")
+    )
+    assert 'data-tab="ask"' not in sidebar_html
 

@@ -137,8 +137,16 @@
       padding: 0 4px;
       font-weight: 600;
     }
+    .chats-section {
+      flex: 1;
+      min-height: 180px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
     .chats-list {
-      max-height: 185px;
+      flex: 1;
+      min-height: 0;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
@@ -277,12 +285,31 @@
     .view { display: none; flex: 1; flex-direction: column; min-height: 0; min-width: 0; height: 100%; overflow: visible; }
     .view.active { display: flex; }
 
+    .chat-header {
+      padding: 12px 32px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      font-weight: 600;
+      font-size: 0.94rem;
+      color: var(--text);
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .chat-header[hidden] { display: none; }
+    .chat-header-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     .chat-scroll {
       flex: 1;
       min-height: 0;
       overflow-y: auto;
-      padding: 28px 24px 115px;
-      max-width: 780px;
+      padding: 20px 32px 130px;
+      max-width: 980px;
       width: 100%;
       margin: 0 auto;
     }
@@ -315,6 +342,7 @@
     .chip:hover { border-color: var(--accent); color: var(--accent); }
 
     .msg-card {
+      position: relative;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -322,6 +350,26 @@
       margin-bottom: 14px;
     }
     .msg-card.user { background: var(--surface-2); }
+    .msg-actions {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      display: flex;
+      gap: 4px;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+    .msg-card:hover .msg-actions, .msg-card:focus-within .msg-actions { opacity: 1; }
+    .msg-act-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+    .msg-act-btn:hover { border-color: var(--accent); color: var(--text); }
     .msg-role {
       font-size: 0.74rem;
       font-weight: 700;
@@ -332,35 +380,155 @@
       align-items: center;
       gap: 8px;
     }
+    #tab-ask.is-empty { justify-content: center; }
+    #tab-ask.is-empty .chat-scroll { flex: 0 0 auto; padding: 0 24px 18px; overflow: visible; }
+    #tab-ask.is-empty .hero { margin: 0 auto; }
+    #tab-ask.is-empty .composer-wrap { position: static; background: none; padding: 0 24px 20px; }
     .composer-wrap {
       position: absolute;
       bottom: 0;
       left: 0;
       right: 0;
-      padding: 12px 24px 20px;
+      padding: 12px 32px 20px;
       background: linear-gradient(to top, var(--bg) 78%, transparent);
     }
-    .composer-pill {
-      max-width: 780px;
+    .composer-shell {
+      position: relative;
+      max-width: 980px;
       margin: 0 auto;
+    }
+    .composer-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 6px 8px 6px 18px;
+      border-radius: 18px;
+      padding: 12px 14px 10px;
       display: flex;
-      align-items: center;
-      gap: 10px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
     }
-    .composer-pill:focus-within { border-color: var(--accent); }
-    .composer-pill input {
-      flex: 1;
+    .composer-card:focus-within { border-color: var(--accent); }
+    .composer-card textarea {
+      width: 100%;
       background: transparent;
       border: none;
       color: var(--text);
+      font-family: var(--sans);
       font-size: 0.95rem;
+      line-height: 1.5;
+      resize: none;
+      outline: none;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+    .composer-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .composer-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex: 1;
+      min-width: 0;
+    }
+    .plus-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 1.05rem;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .plus-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .slash-menu, .scope-picker {
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 0;
+      width: min(380px, 100%);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+      padding: 6px;
+      z-index: 30;
+    }
+    .slash-menu[hidden], .scope-picker[hidden] { display: none; }
+    .slash-item, .scope-item {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      padding: 7px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.83rem;
+    }
+    .slash-item:hover, .slash-item.active, .scope-item:hover { background: var(--surface-2); }
+    .slash-cmd { font-family: var(--mono); color: var(--accent); font-weight: 700; }
+    .slash-desc { color: var(--muted); font-size: 0.76rem; }
+    .scope-picker-list { max-height: 220px; overflow-y: auto; margin-top: 6px; }
+    .chat-search-input {
+      width: 100%;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 0.78rem;
+      margin-bottom: 6px;
       outline: none;
     }
+    .chat-search-input:focus { border-color: var(--accent); }
+    .chat-group-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      padding: 4px 6px 2px;
+      font-weight: 700;
+    }
+    .chat-item { position: relative; }
+    .chat-menu-pop {
+      position: fixed;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      z-index: 999;
+      min-width: 140px;
+    }
+    .chat-menu-pop[hidden] { display: none; }
+    .chat-menu-pop button {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      padding: 7px 10px;
+      border-radius: 7px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      display: block;
+    }
+    .chat-menu-pop button:hover { background: var(--surface-2); color: var(--accent); }
     .send-circle {
       width: 36px;
       height: 36px;
@@ -741,32 +909,6 @@
       </div>
     </div>
 
-    <button id="new-chat-btn" class="new-chat-btn">+ New chat</button>
-
-    <div>
-      <div class="side-section-label">Chats</div>
-      <div id="chats-list" class="chats-list"></div>
-    </div>
-
-    <div>
-      <div class="side-section-label">Workspace</div>
-      <nav class="side-nav">
-        <button class="active" data-tab="ask"><span>Chat</span></button>
-        <button data-tab="quiz"><span>Quiz &amp; Weak Spots</span><span id="nav-stats-pill" class="pill">0</span></button>
-        <button data-tab="vault"><span>Vault Browser</span></button>
-      </nav>
-    </div>
-
-    <div>
-      <div class="side-section-label">Module Filter</div>
-      <div class="module-pills">
-        <button class="mod-pill" data-topic="Patterns">Patterns</button>
-        <button class="mod-pill" data-topic="Mistakes">Mistakes</button>
-        <button class="mod-pill" data-topic="Intermediate">Intermediate</button>
-        <button class="mod-pill" data-topic="Advanced">Advanced</button>
-      </div>
-    </div>
-
     <div>
       <div class="side-section-label">Knowledge Base</div>
       <div id="upload-zone" class="drop-zone" title="Upload .md note to docs/">
@@ -779,15 +921,44 @@
         <button id="clear-thread-btn" class="secondary" title="Clear Thread">Clear Memory</button>
       </div>
     </div>
+
+    <div>
+      <div class="side-section-label">Workspace</div>
+      <nav class="side-nav">
+        <button data-tab="quiz"><span>Quiz &amp; Weak Spots</span><span id="nav-stats-pill" class="pill">0</span></button>
+        <button data-tab="vault"><span>Vault Browser</span></button>
+      </nav>
+    </div>
+
+    <button id="new-chat-btn" class="new-chat-btn">+ New chat</button>
+
+    <div class="chats-section">
+      <div class="side-section-label">Chats</div>
+      <input id="chat-search" class="chat-search-input" type="search" placeholder="Search chats..." aria-label="Search saved chats" />
+      <div id="chats-list" class="chats-list"></div>
+    </div>
+
+    <div>
+      <div class="side-section-label">Module Filter</div>
+      <div class="module-pills">
+        <button class="mod-pill" data-topic="Patterns">Patterns</button>
+        <button class="mod-pill" data-topic="Mistakes">Mistakes</button>
+        <button class="mod-pill" data-topic="Intermediate">Intermediate</button>
+        <button class="mod-pill" data-topic="Advanced">Advanced</button>
+      </div>
+    </div>
   </aside>
 
   <main class="canvas">
-    <section id="tab-ask" class="view active">
+    <section id="tab-ask" class="view active is-empty">
+      <div id="chat-header" class="chat-header" hidden>
+        <span id="chat-header-title" class="chat-header-title"></span>
+      </div>
       <div class="chat-scroll" id="chat-scroll">
         <div id="chat-hero" class="hero">
           <div class="hero-icon">✦</div>
-          <h1>DSA Study Assistant</h1>
-          <p>Ask grounded questions across your Obsidian DSA notes with exact file &amp; section citations.</p>
+          <h1 id="chat-greeting">Good evening, Hemanth</h1>
+          <p>DSA Study Assistant — ask grounded questions across your Obsidian notes with exact citations.</p>
           <div class="starter-chips">
             <button class="chip" data-q="Why must ans be long in AG Pairs?">AG Pairs overflow</button>
             <button class="chip" data-q="What is the ASCII difference between uppercase and lowercase letters, and why avoid += String concatenation?">Strings &amp; StringBuilder</button>
@@ -798,17 +969,29 @@
         <div id="ask-thread"></div>
       </div>
       <div class="composer-wrap">
-        <div id="chat-scope-bar" class="chat-scope-bar" hidden>
-          <span class="scope-pill"><span id="chat-scope-label">Scoped to:</span><button id="chat-scope-clear" type="button" title="Clear note scope" aria-label="Clear note scope">×</button></span>
-          <div class="scope-chips">
-            <button class="chip" type="button" data-q="Summarize the core intuition and mental model.">Summarize intuition</button>
-            <button class="chip" type="button" data-q="Walk through a concrete example and dry run step by step.">Walk through dry run</button>
-            <button class="chip" type="button" data-q="Quiz me on the edge cases and constraints of this problem. Ask me 2-3 short, specific questions based strictly on the notes WITHOUT revealing the answers yet, and wait for my response to grade me.">Quiz me on edge cases</button>
+        <div class="composer-shell">
+          <div id="slash-menu" class="slash-menu" hidden></div>
+          <div id="scope-picker" class="scope-picker" hidden>
+            <input id="scope-picker-search" class="chat-search-input" type="search" placeholder="Scope chat to a note..." aria-label="Filter notes to scope" />
+            <div id="scope-picker-list" class="scope-picker-list"></div>
           </div>
-        </div>
-        <div class="composer-pill">
-          <input id="ask-question" type="text" placeholder="Ask a DSA question or follow-up from your notes..." />
-          <button id="ask-btn" class="send-circle" title="Send">↑</button>
+          <div class="composer-card">
+            <textarea id="ask-question" rows="1" placeholder="Ask a DSA question, or type / for commands..."></textarea>
+            <div class="composer-toolbar">
+              <div class="composer-left">
+                <button id="scope-picker-btn" class="plus-btn" type="button" title="Scope chat to a note (+)">+</button>
+                <div id="chat-scope-bar" class="chat-scope-bar" hidden style="margin:0;">
+                  <span class="scope-pill"><span id="chat-scope-label">Scoped to:</span><button id="chat-scope-clear" type="button" title="Clear note scope" aria-label="Clear note scope">×</button></span>
+                  <div class="scope-chips">
+                    <button class="chip" type="button" data-q="Summarize the core intuition and mental model.">Summarize intuition</button>
+                    <button class="chip" type="button" data-q="Walk through a concrete example and dry run step by step.">Walk through dry run</button>
+                    <button class="chip" type="button" data-q="Quiz me on the edge cases and constraints of this problem. Ask me 2-3 short, specific questions based strictly on the notes WITHOUT revealing the answers yet, and wait for my response to grade me.">Quiz me on edge cases</button>
+                  </div>
+                </div>
+              </div>
+              <button id="ask-btn" class="send-circle" title="Send (Enter)">↑</button>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -877,6 +1060,21 @@
     let vaultLoaded = false;
     let activeQuiz = null;
 
+    function getTimeGreeting() {
+      const hr = new Date().getHours();
+      if (hr >= 5 && hr < 12) return "Good morning, Hemanth";
+      if (hr >= 12 && hr < 17) return "Good afternoon, Hemanth";
+      if (hr >= 17 && hr < 22) return "Good evening, Hemanth";
+      return "Up late, Hemanth?";
+    }
+
+    function autoResizeComposer() {
+      const el = document.getElementById("ask-question");
+      if (!el) return;
+      el.style.height = "auto";
+      el.style.height = Math.min(el.scrollHeight, 180) + "px";
+    }
+
     function newThreadObj(topic = null, sourceFile = null, sourceTitle = null) {
       return {
         id: "chat_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
@@ -884,6 +1082,7 @@
         topic: topic,
         source_file: sourceFile,
         source_title: sourceTitle,
+        pinned: false,
         history: [],
       };
     }
@@ -908,7 +1107,8 @@
 
     function saveThreads() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ threads, activeThreadId }));
+        const persistable = threads.filter((x) => Array.isArray(x.history) && x.history.length > 0);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ threads: persistable, activeThreadId }));
       } catch (_err) {}
     }
 
@@ -1059,21 +1259,45 @@
       return html;
     }
 
+    let openChatMenuId = null;
+
     function renderChatsList() {
       const listEl = document.getElementById("chats-list");
-      listEl.innerHTML = threads.map((t) => `
+      const searchEl = document.getElementById("chat-search");
+      const q = (searchEl ? searchEl.value : "").trim().toLowerCase();
+
+      const nonEmpty = threads.filter((t) => Array.isArray(t.history) && t.history.length > 0);
+      const matching = q
+        ? nonEmpty.filter((t) => {
+            const titleMatch = String(t.title || "").toLowerCase().includes(q);
+            const bodyMatch = t.history.some((m) => String(m.content || "").toLowerCase().includes(q));
+            return titleMatch || bodyMatch;
+          })
+        : nonEmpty;
+
+      const pinned = matching.filter((t) => Boolean(t.pinned));
+      const regular = matching.filter((t) => !t.pinned);
+
+      const renderRow = (t) => `
         <div class="chat-item ${t.id === activeThreadId ? "active" : ""}" data-id="${esc(t.id)}">
-          <span class="chat-title">${esc(t.title)}</span>
+          <span class="chat-title">${t.pinned ? "📌 " : ""}${esc(t.title)}</span>
           <span class="chat-actions">
-            <button class="icon-btn rename-btn" data-id="${esc(t.id)}" title="Rename chat">✎</button>
-            <button class="icon-btn delete-btn" data-id="${esc(t.id)}" title="Delete chat">✕</button>
+            <button class="icon-btn chat-menu-btn" data-id="${esc(t.id)}" title="Chat options" aria-label="Chat options">•••</button>
           </span>
-        </div>
-      `).join("");
+        </div>`;
+
+      let html = "";
+      if (pinned.length) {
+        html += `<div class="chat-group-label">Pinned</div>` + pinned.map(renderRow).join("");
+        if (regular.length) html += `<div class="chat-group-label">Recent</div>`;
+      }
+      html += regular.map(renderRow).join("");
+      listEl.innerHTML = html || `<div class="muted" style="font-size:0.78rem;padding:6px;">No matching chats</div>`;
 
       listEl.querySelectorAll(".chat-item").forEach((el) => {
         el.addEventListener("click", (e) => {
-          if (e.target.closest(".icon-btn")) return;
+          if (e.target.closest(".icon-btn") || e.target.closest(".chat-menu-pop")) return;
+          closeChatMenu();
           activeThreadId = el.dataset.id;
           saveThreads();
           renderChatsList();
@@ -1082,30 +1306,73 @@
           switchTab("ask");
         });
       });
-      listEl.querySelectorAll(".rename-btn").forEach((btn) => {
+      listEl.querySelectorAll(".chat-menu-btn").forEach((btn) => {
         btn.addEventListener("click", (e) => {
           e.stopPropagation();
-          const t = threads.find((x) => x.id === btn.dataset.id);
-          if (!t) return;
-          const next = prompt("Rename chat:", t.title);
-          if (next && next.trim()) {
-            t.title = next.trim();
-            saveThreads();
-            renderChatsList();
+          const id = btn.dataset.id;
+          if (openChatMenuId === id) {
+            closeChatMenu();
+          } else {
+            openChatMenu(id, btn);
           }
         });
       });
-      listEl.querySelectorAll(".delete-btn").forEach((btn) => {
-        btn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          threads = threads.filter((x) => x.id !== btn.dataset.id);
-          if (threads.length === 0) threads.push(newThreadObj());
-          if (!threads.some((x) => x.id === activeThreadId)) activeThreadId = threads[0].id;
+    }
+
+    function closeChatMenu() {
+      openChatMenuId = null;
+      const portal = document.getElementById("chat-menu-portal");
+      if (portal) portal.hidden = true;
+    }
+
+    function openChatMenu(id, anchorBtn) {
+      const portal = document.getElementById("chat-menu-portal");
+      const t = threads.find((x) => x.id === id);
+      if (!portal || !t || !anchorBtn) return;
+      openChatMenuId = id;
+      portal.innerHTML = `
+        <button type="button" class="menu-pin-btn">${t.pinned ? "Unpin" : "Pin"}</button>
+        <button type="button" class="menu-rename-btn">Rename</button>
+        <button type="button" class="menu-delete-btn">Delete</button>
+      `;
+      portal.hidden = false;
+      const rect = anchorBtn.getBoundingClientRect();
+      const w = portal.offsetWidth || 140;
+      const h = portal.offsetHeight || 110;
+      const left = Math.max(8, Math.min(rect.right - w, window.innerWidth - w - 8));
+      const top = rect.bottom + h + 8 <= window.innerHeight
+        ? rect.bottom + 4
+        : Math.max(8, rect.top - h - 4);
+      portal.style.left = `${left}px`;
+      portal.style.top = `${top}px`;
+
+      portal.querySelector(".menu-pin-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        t.pinned = !t.pinned;
+        closeChatMenu();
+        saveThreads();
+        renderChatsList();
+      });
+      portal.querySelector(".menu-rename-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        closeChatMenu();
+        const next = prompt("Rename chat:", t.title);
+        if (next && next.trim()) {
+          t.title = next.trim();
           saveThreads();
-          renderChatsList();
-          renderActiveThread();
-          syncTopicPills();
-        });
+        }
+        renderChatsList();
+      });
+      portal.querySelector(".menu-delete-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        closeChatMenu();
+        threads = threads.filter((x) => x.id !== id);
+        if (threads.length === 0) threads.push(newThreadObj());
+        if (!threads.some((x) => x.id === activeThreadId)) activeThreadId = threads[0].id;
+        saveThreads();
+        renderChatsList();
+        renderActiveThread();
+        syncTopicPills();
       });
     }
 
@@ -1136,22 +1403,76 @@
     function renderActiveThread() {
       const t = getActiveThread();
       renderScopeBar();
+      const tabAsk = document.getElementById("tab-ask");
+      const headerEl = document.getElementById("chat-header");
+      const headerTitleEl = document.getElementById("chat-header-title");
       const threadEl = document.getElementById("ask-thread");
       const hero = document.getElementById("chat-hero");
+      const greetingEl = document.getElementById("chat-greeting");
+      if (greetingEl) greetingEl.textContent = getTimeGreeting();
       threadEl.innerHTML = "";
       if (!t.history.length) {
+        if (tabAsk) tabAsk.classList.add("is-empty");
+        if (headerEl) headerEl.hidden = true;
         hero.style.display = "block";
         return;
       }
+      if (tabAsk) tabAsk.classList.remove("is-empty");
+      if (headerEl && headerTitleEl) {
+        headerTitleEl.textContent = t.title || "Chat";
+        headerEl.hidden = false;
+      }
       hero.style.display = "none";
-      for (const turn of t.history) {
+      t.history.forEach((turn, idx) => {
         const el = document.createElement("div");
         el.className = `msg-card ${turn.role === "user" ? "user" : "assistant"}`;
-        el.innerHTML = turn.role === "user"
-          ? `<div class="msg-role" style="color:var(--amber);">You</div><div>${esc(turn.content)}</div>`
-          : renderAssistantBody(turn);
+        const actionsHtml = turn.role === "user"
+          ? `<div class="msg-actions"><button type="button" class="msg-act-btn copy-msg-btn">Copy</button><button type="button" class="msg-act-btn edit-msg-btn">Edit</button></div>`
+          : `<div class="msg-actions"><button type="button" class="msg-act-btn copy-msg-btn">Copy</button><button type="button" class="msg-act-btn regen-msg-btn">Regenerate</button></div>`;
+        el.innerHTML = actionsHtml + (
+          turn.role === "user"
+            ? `<div class="msg-role" style="color:var(--amber);">You</div><div>${esc(turn.content)}</div>`
+            : renderAssistantBody(turn)
+        );
+        const copyBtn = el.querySelector(".copy-msg-btn");
+        if (copyBtn) {
+          copyBtn.addEventListener("click", async () => {
+            try { await navigator.clipboard.writeText(String(turn.content || "")); } catch (_e) {}
+            copyBtn.textContent = "Copied";
+            setTimeout(() => { copyBtn.textContent = "Copy"; }, 1200);
+          });
+        }
+        const editBtn = el.querySelector(".edit-msg-btn");
+        if (editBtn) {
+          editBtn.addEventListener("click", () => {
+            const qInput = document.getElementById("ask-question");
+            const text = turn.content || "";
+            t.history = t.history.slice(0, idx);
+            saveThreads();
+            renderChatsList();
+            renderActiveThread();
+            if (qInput) {
+              qInput.value = text;
+              autoResizeComposer();
+              qInput.focus();
+            }
+          });
+        }
+        const regenBtn = el.querySelector(".regen-msg-btn");
+        if (regenBtn) {
+          regenBtn.addEventListener("click", () => {
+            let userIdx = idx - 1;
+            while (userIdx >= 0 && t.history[userIdx].role !== "user") userIdx--;
+            if (userIdx < 0) return;
+            const promptText = t.history[userIdx].content;
+            t.history = t.history.slice(0, userIdx);
+            saveThreads();
+            renderActiveThread();
+            sendChatMessage(promptText);
+          });
+        }
         threadEl.appendChild(el);
-      }
+      });
       const scroll = document.getElementById("chat-scroll");
       scroll.scrollTop = scroll.scrollHeight;
     }
@@ -1176,6 +1497,7 @@
     });
 
     document.getElementById("new-chat-btn").addEventListener("click", () => {
+      threads = threads.filter((x) => Array.isArray(x.history) && x.history.length > 0);
       const t = newThreadObj();
       threads.unshift(t);
       activeThreadId = t.id;
@@ -1184,6 +1506,8 @@
       renderActiveThread();
       syncTopicPills();
       switchTab("ask");
+      const qInput = document.getElementById("ask-question");
+      if (qInput) qInput.focus();
     });
 
     document.querySelectorAll(".mod-pill").forEach((pill) => {
@@ -1281,7 +1605,10 @@
       const qInput = document.getElementById("ask-question");
       const message = (overrideText !== undefined ? overrideText : qInput.value).trim();
       if (!message) return;
-      if (overrideText === undefined) qInput.value = "";
+      if (overrideText === undefined) {
+        qInput.value = "";
+        autoResizeComposer();
+      }
 
       const t = getActiveThread();
       if (t.history.length === 0) {
@@ -1327,10 +1654,200 @@
       renderActiveThread();
     }
 
+    const SLASH_COMMANDS = [
+      {
+        cmd: "/quiz",
+        desc: "Interactive edge-case quiz (waits for your answers)",
+        prompt: "Quiz me on the edge cases and constraints of this problem. Ask me 2-3 short, specific questions based strictly on the notes WITHOUT revealing the answers yet, and wait for my response to grade me.",
+      },
+      {
+        cmd: "/dryrun",
+        desc: "Step-by-step concrete dry run",
+        prompt: "Walk through a concrete example and dry run step by step.",
+      },
+      {
+        cmd: "/intuition",
+        desc: "Core intuition and pattern recognition",
+        prompt: "Summarize the core intuition and mental model.",
+      },
+      {
+        cmd: "/scope",
+        desc: "Scope this chat to a specific vault note",
+        prompt: null,
+      },
+    ];
+    let slashMatches = [];
+    let slashActiveIdx = 0;
+
+    function closeSlashMenu() {
+      const menu = document.getElementById("slash-menu");
+      if (menu) menu.hidden = true;
+      slashMatches = [];
+      slashActiveIdx = 0;
+    }
+
+    function applySlashCommand(item) {
+      const qInput = document.getElementById("ask-question");
+      closeSlashMenu();
+      if (!item) return;
+      if (item.cmd === "/scope") {
+        if (qInput) {
+          qInput.value = "";
+          autoResizeComposer();
+        }
+        openScopePicker();
+        return;
+      }
+      if (qInput) {
+        qInput.value = item.prompt;
+        autoResizeComposer();
+        qInput.focus();
+      }
+    }
+
+    function renderSlashMenu() {
+      const qInput = document.getElementById("ask-question");
+      const menu = document.getElementById("slash-menu");
+      if (!qInput || !menu) return;
+      const val = qInput.value;
+      if (!val.startsWith("/") || val.includes("\n") || val.includes(" ")) {
+        closeSlashMenu();
+        return;
+      }
+      const prefix = val.toLowerCase();
+      slashMatches = SLASH_COMMANDS.filter((c) => c.cmd.startsWith(prefix));
+      if (!slashMatches.length) {
+        closeSlashMenu();
+        return;
+      }
+      if (slashActiveIdx >= slashMatches.length) slashActiveIdx = 0;
+      menu.innerHTML = slashMatches.map((c, idx) => `
+        <button type="button" class="slash-item ${idx === slashActiveIdx ? "active" : ""}" data-idx="${idx}">
+          <span class="slash-cmd">${esc(c.cmd)}</span>
+          <span class="slash-desc">${esc(c.desc)}</span>
+        </button>
+      `).join("");
+      menu.hidden = false;
+      menu.querySelectorAll(".slash-item").forEach((btn) => {
+        btn.addEventListener("click", () => applySlashCommand(slashMatches[Number(btn.dataset.idx)]));
+      });
+    }
+
+    async function openScopePicker() {
+      const picker = document.getElementById("scope-picker");
+      const searchEl = document.getElementById("scope-picker-search");
+      if (!picker) return;
+      picker.hidden = false;
+      if (!vaultNotes.length) {
+        try {
+          const res = await fetch("/api/vault/tree");
+          const data = await res.json();
+          if (res.ok && Array.isArray(data.notes)) vaultNotes = data.notes;
+        } catch (_e) {}
+      }
+      renderScopePickerList();
+      if (searchEl) {
+        searchEl.value = "";
+        searchEl.focus();
+      }
+    }
+
+    function closeScopePicker() {
+      const picker = document.getElementById("scope-picker");
+      if (picker) picker.hidden = true;
+    }
+
+    function renderScopePickerList() {
+      const listEl = document.getElementById("scope-picker-list");
+      const searchEl = document.getElementById("scope-picker-search");
+      if (!listEl) return;
+      const q = (searchEl ? searchEl.value : "").trim().toLowerCase();
+      const t = getActiveThread();
+      const matches = (q
+        ? vaultNotes.filter((n) => `${n.doc_file} ${n.rel_path}`.toLowerCase().includes(q))
+        : vaultNotes
+      ).slice(0, 40);
+
+      let html = t.source_file
+        ? `<button type="button" class="scope-item" data-clear="1"><strong>All Vault Notes</strong><span class="slash-desc">Clear scope</span></button>`
+        : "";
+      html += matches.map((n) => {
+        const clean = String(n.doc_file || "").replace(/\.md$/i, "");
+        return `<button type="button" class="scope-item" data-rel="${esc(n.rel_path)}" data-title="${esc(clean)}"><span>${esc(clean)}</span><span class="slash-desc">${esc(n.folder || "")}</span></button>`;
+      }).join("");
+      listEl.innerHTML = html || `<div class="muted" style="padding:8px;font-size:0.78rem;">No matching notes</div>`;
+      listEl.querySelectorAll(".scope-item").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const cur = getActiveThread();
+          if (btn.dataset.clear) {
+            cur.source_file = null;
+            cur.source_title = null;
+          } else {
+            cur.source_file = btn.dataset.rel;
+            cur.source_title = btn.dataset.title;
+          }
+          saveThreads();
+          renderScopeBar();
+          closeScopePicker();
+          const qInput = document.getElementById("ask-question");
+          if (qInput) qInput.focus();
+        });
+      });
+    }
+
     document.getElementById("ask-btn").addEventListener("click", () => sendChatMessage());
-    document.getElementById("ask-question").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") sendChatMessage();
+    const askQuestionEl = document.getElementById("ask-question");
+    askQuestionEl.addEventListener("input", () => {
+      autoResizeComposer();
+      renderSlashMenu();
     });
+    askQuestionEl.addEventListener("keydown", (e) => {
+      const menu = document.getElementById("slash-menu");
+      if (menu && !menu.hidden && slashMatches.length) {
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          slashActiveIdx = (slashActiveIdx + 1) % slashMatches.length;
+          renderSlashMenu();
+          return;
+        }
+        if (e.key === "ArrowUp") {
+          e.preventDefault();
+          slashActiveIdx = (slashActiveIdx - 1 + slashMatches.length) % slashMatches.length;
+          renderSlashMenu();
+          return;
+        }
+        if (e.key === "Enter" || e.key === "Tab") {
+          e.preventDefault();
+          applySlashCommand(slashMatches[slashActiveIdx]);
+          return;
+        }
+        if (e.key === "Escape") {
+          e.preventDefault();
+          closeSlashMenu();
+          return;
+        }
+      }
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendChatMessage();
+      }
+    });
+    document.getElementById("scope-picker-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      const picker = document.getElementById("scope-picker");
+      if (picker && !picker.hidden) closeScopePicker();
+      else openScopePicker();
+    });
+    document.getElementById("scope-picker-search").addEventListener("input", renderScopePickerList);
+    document.getElementById("chat-search").addEventListener("input", renderChatsList);
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#scope-picker") && !e.target.closest("#scope-picker-btn")) closeScopePicker();
+      if (!e.target.closest("#slash-menu") && !e.target.closest("#ask-question")) closeSlashMenu();
+      if (openChatMenuId && !e.target.closest(".chat-menu-pop") && !e.target.closest(".chat-menu-btn")) {
+        closeChatMenu();
+      }
+    });
+    document.getElementById("chats-list").addEventListener("scroll", closeChatMenu);
     document.querySelectorAll(".starter-chips .chip").forEach((chip) => {
       chip.addEventListener("click", () => sendChatMessage(chip.dataset.q));
     });
@@ -1707,6 +2224,9 @@
       });
     }
     document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && openChatMenuId) {
+        closeChatMenu();
+      }
       const vaultTab = document.getElementById("tab-vault");
       if (!vaultTab || !vaultTab.classList.contains("active")) return;
       const tag = (document.activeElement?.tagName || "").toUpperCase();
@@ -1731,5 +2251,6 @@
     loadHealth();
     loadQuizStats();
   </script>
+  <div id="chat-menu-portal" class="chat-menu-pop" hidden></div>
 </body>
 </html>
